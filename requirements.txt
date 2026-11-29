@@ -1,0 +1,1 @@
+# Compatibility shortcut: backend dependencies are defined in backend/requirements.txt.\r\n-r backend/requirements.txt\r\n
