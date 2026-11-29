@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { ArchiveItemArt } from "../components/archive-item-art";
-import { BennettLockup } from "../components/bennett-lockup";
+import { RetrieveLogo } from "../components/retrieve-logo";
 import { CampusPhoto } from "../components/campus-photo";
 import { VintageHeader } from "../components/vintage-header";
 import { API_URL, getAccessToken } from "../lib/api";
@@ -54,10 +54,10 @@ export default function HomePage() {
 
         <section className="reference-hero" aria-labelledby="hero-title">
           <div className="reference-hero-copy">
-            <p className="archive-kicker">BENNETT UNIVERSITY · CAMPUS LOST &amp; FOUND</p>
+            <p className="archive-kicker">CAMPUS LOST &amp; FOUND</p>
             <h1 id="hero-title">Lost something<br />on campus?</h1>
             <span className="reference-hero-underline" aria-hidden="true" />
-            <p className="hero-subtitle">A little help from your Bennett community can bring it back home.</p>
+            <p className="hero-subtitle">A little help from your campus community can bring it back home.</p>
             <div className="hero-actions">
               <Link className="archive-button archive-button-primary" href="/archive"><span aria-hidden="true">⌕</span> Find an Item <span aria-hidden="true">→</span></Link>
               <Link className="archive-button archive-button-quiet" href="/login"><span aria-hidden="true">✎</span> Report an Item <span aria-hidden="true">→</span></Link>
@@ -95,7 +95,7 @@ export default function HomePage() {
           <div><p className="archive-kicker">A COMMUNITY THAT LOOKS OUT FOR ONE ANOTHER</p><h2>Lost &amp; found, together.</h2><p>Browse the sample archive, or sign in to create and track your own report.</p></div>
           <div className="reference-next-actions"><Link className="archive-text-link" href="/archive">Explore the archive →</Link><Link className="archive-button archive-button-primary" href="/login">Sign in to Retrieve <span aria-hidden="true">→</span></Link></div>
         </section>
-        <footer className="reference-footer"><BennettLockup className="footer-bennett-lockup" /><span>Made for the Bennett University community</span><Link href="/register">Create an account</Link></footer>
+        <footer className="reference-footer"><RetrieveLogo className="footer-retrieve-logo" /><span>Here to help good things find their way back.</span><Link href="/register">Create an account</Link></footer>
       </div>
     </main>
   );

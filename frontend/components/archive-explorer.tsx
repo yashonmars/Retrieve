@@ -74,7 +74,7 @@ export function ArchiveExplorer() {
       <div className="archive-page-shell">
         <VintageHeader active="archive" />
         <section className="archive-page-intro">
-          <p className="archive-kicker">THE BENNETT UNIVERSITY COLLECTION · VOL. 01</p>
+          <p className="archive-kicker">THE RETRIEVE COLLECTION · VOL. 01</p>
           <div className="archive-title-row"><div><h1>The Lost &amp; Found Archive</h1><p>A careful look through what has gone missing — and what has been found.</p></div><span className="archive-stamp" aria-hidden="true">CAMPUS<br />ARCHIVE<br /><b>2026</b></span></div>
           <p className="sample-listing-note"><span aria-hidden="true">✳</span> These are sample listings to preview the archive design. Real public item browsing is not connected yet.</p>
         </section>
@@ -101,7 +101,7 @@ export function ArchiveExplorer() {
         {visibleItems.length ? <section className="archive-card-grid" aria-label="Sample archive listings">{visibleItems.map((item) => <ArchiveCard key={item.id} item={item} onOpen={setSelected} />)}</section> : <section className="archive-empty"><span aria-hidden="true">⌕</span><h2>No entries in this shelf</h2><p>Try another word or clear one of the filters.</p><button type="button" className="archive-reset-button" onClick={() => { setSearch(""); setCategory("All items"); setType("ALL"); }}>Clear filters</button></section>}
 
         <section className="archive-bottom-note"><span className="archive-note-rule" /><p>Recognize something? Sign in to submit a report or follow up with the Lost &amp; Found Office.</p><Link className="archive-report-button" href="/login">Report an item <span aria-hidden="true">↗</span></Link></section>
-        <footer className="archive-footer"><span>FOUND / LOST · BENNETT UNIVERSITY</span><Link href="/login">Campus member sign in</Link><span>KEEP KIND THINGS IN CIRCULATION</span></footer>
+        <footer className="archive-footer"><span>RETRIEVE · CAMPUS ARCHIVE</span><Link href="/login">Member sign in</Link><span>KEEP KIND THINGS IN CIRCULATION</span></footer>
       </div>
 
       {selected && <div className="archive-modal-scrim">

@@ -62,6 +62,6 @@ export function NotificationCenter() {
         <div className="notification-actions">{item.related_report_id && <Link className="text-link" href={`/reports/${item.related_report_id}`} onClick={() => void markOneRead(item)}>View report</Link>}{item.related_claim_id && <Link className="text-link" href="/campus/dashboard" onClick={() => void markOneRead(item)}>View my claims</Link>}{!item.is_read && <button className="text-button" onClick={() => void markOneRead(item)}>Mark read</button>}</div>
       </article>)}</div>}
     </section>
-    <footer className="site-footer">Retrieve · Bennett University Lost &amp; Found</footer>
+    <footer className="site-footer">Retrieve</footer>
   </main>;
 }

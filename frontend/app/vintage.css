@@ -366,17 +366,14 @@ h1, h2, h3, .welcome-card h1, .dashboard-intro h1, .admin-page-heading h1 { font
   .header-user > span { display: none; }
 }
 
-/* Bennett campus archive look, based on the supplied paper collage reference. */
+/* Vintage campus archive look, based on the supplied paper collage reference. */
 .vintage-home, .archive-page { color: #301a14; background-color: #f2dfc7; background-image: radial-gradient(ellipse at 15% 20%, #fff5e2b8, transparent 50%), radial-gradient(ellipse at 88% 58%, #dcb88d35, transparent 42%), repeating-linear-gradient(0deg, #6b4c3106 0 1px, transparent 1px 4px); }
 .vintage-header { min-height: 78px; border-bottom: 1px solid #8b634c57; }
-.bennett-lockup { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; color: #18304a; text-decoration: none; }
-.bennett-crest { width: 47px; height: 56px; filter: drop-shadow(1px 2px 1px #60302135); }
-.bennett-wordmark { display: grid; gap: 0; line-height: 1; }
-.bennett-wordmark strong { font: 700 15px/.98 Georgia, serif; letter-spacing: .055em; }
-.bennett-wordmark small { margin-top: 3px; color: #8f1f28; font: 700 8px/1 Georgia, serif; letter-spacing: .11em; }
-.bennett-wordmark em { margin-top: 5px; color: #78543c; font: normal 6px/1 var(--font-label); letter-spacing: .07em; }
-.header-bennett-lockup .bennett-crest { width: 44px; height: 52px; }
-.header-bennett-lockup .bennett-wordmark strong { font-size: 13px; }
+.retrieve-logo { display: inline-flex; flex: 0 0 auto; align-items: center; width: 150px; text-decoration: none; }
+.retrieve-logo-art { display: block; width: 100%; height: auto; }
+.header-retrieve-logo { width: 145px; }
+.dashboard-retrieve-logo { width: 158px; }
+
 .vintage-navigation { gap: clamp(12px, 2.1vw, 28px); }
 .vintage-navigation > a { color: #301a14; font: 600 11px var(--font-editorial); white-space: nowrap; }
 .vintage-navigation > a.nav-current { text-decoration-color: #8f1f28; }
@@ -437,10 +434,8 @@ h1, h2, h3, .welcome-card h1, .dashboard-intro h1, .admin-page-heading h1 { font
 .reference-next-actions { display: flex; align-items: center; gap: 20px; }
 .reference-next-actions .archive-button { min-height: 38px; border-radius: 20px; background: #8f1f28; color: #fff5e6; }
 .reference-footer { display: flex; min-height: 61px; align-items: center; justify-content: space-between; gap: 15px; border-top: 1px solid #bca68d; padding: 9px 0 15px; color: #806653; font: 8px var(--font-label); }
-.footer-bennett-lockup .bennett-crest { width: 34px; height: 41px; }
-.footer-bennett-lockup .bennett-wordmark strong { font-size: 10px; }
-.footer-bennett-lockup .bennett-wordmark small { font-size: 6px; }
-.footer-bennett-lockup .bennett-wordmark em { display: none; }
+.footer-retrieve-logo { width: 140px; }
+
 .reference-footer > a:last-child { color: #8f1f28; font-weight: 700; }
 .archive-art { position: relative; overflow: hidden; }
 .archive-art-photo { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -453,7 +448,7 @@ h1, h2, h3, .welcome-card h1, .dashboard-intro h1, .admin-page-heading h1 { font
 
 @media (max-width: 1000px) {
   .vintage-header { gap: 14px; }
-  .header-bennett-lockup .bennett-wordmark em { display: none; }
+  .header-retrieve-logo { width: 132px; }
   .vintage-navigation { gap: 12px; }
   .vintage-navigation > a { font-size: 10px; }
   .reference-hero-copy h1 { font-size: clamp(49px, 6.5vw, 68px); }
@@ -463,9 +458,7 @@ h1, h2, h3, .welcome-card h1, .dashboard-intro h1, .admin-page-heading h1 { font
 @media (max-width: 760px) {
   .vintage-page-shell, .archive-page-shell { width: min(100% - 32px, 640px); }
   .vintage-header { min-height: 72px; }
-  .header-bennett-lockup .bennett-crest { width: 38px; height: 45px; }
-  .header-bennett-lockup .bennett-wordmark strong { font-size: 11px; }
-  .header-bennett-lockup .bennett-wordmark small { font-size: 7px; }
+  .header-retrieve-logo { width: 125px; }
   .reference-hero { grid-template-columns: 1fr; grid-template-rows: auto 380px auto; row-gap: 12px; }
   .reference-hero::before { inset: 0 auto auto -10px; width: 100%; height: 48%; }
   .reference-hero-copy { grid-column: 1; grid-row: 1; padding: 22px 4px 12px; }

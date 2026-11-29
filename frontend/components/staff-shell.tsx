@@ -51,7 +51,7 @@ export function StaffShell({
           {children}
         </section>
       </div>
-      <footer className="site-footer">Retrieve · Bennett University Lost &amp; Found Office</footer>
+      <footer className="site-footer">Retrieve</footer>
     </main>
   );
 }

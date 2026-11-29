@@ -69,7 +69,7 @@ export function MyReportsDashboard({ type, view = "dashboard" }: { type?: Report
     <main className="auth-shell dashboard-shell">
       <DashboardHeader user={user} />
       <section className="dashboard-intro">
-        <p className="eyebrow">BENNETT UNIVERSITY · CAMPUS SERVICES</p>
+        <p className="eyebrow">CAMPUS SERVICES</p>
         <h1>{view === "dashboard" && user ? `Welcome, ${user.name}` : headline}</h1>
         {view === "dashboard" && user && <h2 className="dashboard-subtitle">{headline}</h2>}
         <p className="lead">{type === "LOST" ? "Report a missing item and follow its status from your dashboard." : type === "FOUND" ? "Share a found item with the Lost & Found Office and track its progress." : "Use the same campus account to report something you lost or something you found."}</p>
@@ -107,7 +107,7 @@ export function MyReportsDashboard({ type, view = "dashboard" }: { type?: Report
       </section>}
       {claims.length > 0 && !type && <section className="auth-card staff-reports-panel"><div className="reports-heading"><div><p className="eyebrow">OWNERSHIP CLAIMS</p><h2>My claims</h2></div></div>{claims.map((claim) => <article className="admin-activity-row" key={claim.id}><div><strong>Found report #{claim.report_id} · {claim.status.replaceAll("_", " ")}</strong><p>{claim.review_note || claim.message}</p><p><strong>Your private ownership details:</strong> {claim.ownership_details || "Not provided"}</p>{claim.evidence_request && <><p><strong>Additional information requested:</strong> {claim.evidence_request}</p>{claim.evidence_response ? <p><strong>Your response:</strong> {claim.evidence_response}</p> : <label>Evidence response<textarea minLength={5} maxLength={2000} value={evidenceDrafts[claim.id] ?? ""} onChange={(event) => setEvidenceDrafts((current) => ({ ...current, [claim.id]: event.target.value }))} /><button className="secondary-button small-button" type="button" onClick={() => void submitEvidence(claim)}>Send evidence</button></label>}</>}</div></article>)}</section>}
       {!authError && view === "reports" && user && (checkingUser || loadingReports ? <p className="empty-state">Loading reports...</p> : reports.length === 0 ? <p className="empty-state large-empty">No {reportLabel.toLowerCase()} reports yet. Use the button above to add your first report.</p> : <section className="report-grid" aria-label={`My ${reportLabel.toLowerCase()} reports`}>{reports.map((report) => <ReportCard key={report.id} report={report} detailsBasePath={detailBasePath} />)}</section>)}
-      <footer className="site-footer">Retrieve - Bennett University Lost &amp; Found</footer>
+      <footer className="site-footer">Retrieve</footer>
     </main>
   );
 }

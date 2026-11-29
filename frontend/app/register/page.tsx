@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest, CampusAffiliation } from "../../lib/api";
-import { BennettLockup } from "../../components/bennett-lockup";
+import { RetrieveLogo } from "../../components/retrieve-logo";
 import { PasswordField } from "../../components/password-field";
 
 export default function CampusRegisterPage() {
@@ -41,7 +41,7 @@ export default function CampusRegisterPage() {
 
   return (
     <main className="auth-shell narrow-shell vintage-auth-page">
-      <header className="site-header vintage-auth-header"><BennettLockup className="header-bennett-lockup" /><Link className="header-link" href="/login">Campus sign in</Link></header>
+      <header className="site-header vintage-auth-header"><RetrieveLogo className="header-retrieve-logo" /><Link className="header-link" href="/login">Campus sign in</Link></header>
       <section className="auth-card vintage-auth-card register-auth-card">
         <p className="eyebrow">JOIN THE CAMPUS COMMUNITY</p>
         <h1>Create a campus account</h1>

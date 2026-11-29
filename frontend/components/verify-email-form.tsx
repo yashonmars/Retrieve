@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
+import { RetrieveLogo } from "./retrieve-logo";
 
 function signInPath(portal: string | null) {
   if (portal === "STAFF") return "/staff-login";
@@ -65,7 +66,7 @@ export function VerifyEmailForm() {
 
   return (
     <main className="auth-shell narrow-shell">
-      <header className="site-header"><Link className="brand" href="/">Retrieve<span>.</span></Link></header>
+      <header className="site-header"><RetrieveLogo className="header-retrieve-logo" /></header>
       <section className="auth-card password-reset-card">
         <p className="eyebrow">EMAIL VERIFICATION</p>
         <h1>{verified ? "Email verified" : "Verify your email"}</h1>

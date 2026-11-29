@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { RetrieveLogo } from "./retrieve-logo";
 import { ApiError, apiRequest, CampusAffiliation, clearAccessToken, getAccessToken, Role, User } from "../lib/api";
 
 const homeByRole: Record<Role, string> = {
@@ -84,7 +85,7 @@ export function DashboardHeader({ user }: { user: User | null }) {
 
   return (
     <header className="site-header">
-      <Link className="archive-brand compact-brand" href="/" aria-label="Retrieve campus archive home"><span className="archive-brand-mark" aria-hidden="true">F/L</span><span className="archive-brand-copy"><strong>Retrieve</strong><small>BENNETT UNIVERSITY ARCHIVE</small></span></Link>
+      <RetrieveLogo className="dashboard-retrieve-logo" />
       {user?.role === "CAMPUS_USER" && <nav className="campus-portal-nav" aria-label="Campus report navigation">
         <button type="button" className="portal-menu-button" aria-expanded={menuOpen} aria-controls="campus-portal-links" onClick={() => setMenuOpen((open) => !open)}>Menu <span aria-hidden="true">{menuOpen ? "−" : "+"}</span></button>
         <div id="campus-portal-links" className={`campus-portal-links ${menuOpen ? "portal-links-open" : ""}`}>

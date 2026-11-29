@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BennettLockup } from "./bennett-lockup";
+import { RetrieveLogo } from "./retrieve-logo";
 
 export function VintageHeader({ active = "" }: { active?: "" | "archive" | "home" }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -10,7 +10,7 @@ export function VintageHeader({ active = "" }: { active?: "" | "archive" | "home
 
   return (
     <header className="vintage-header">
-      <BennettLockup className="header-bennett-lockup" />
+      <RetrieveLogo className="header-retrieve-logo" />
       <button className="mobile-menu-button" type="button" aria-expanded={menuOpen} aria-controls="public-navigation" onClick={() => setMenuOpen((open) => !open)}>
         <span>{menuOpen ? "Close" : "Menu"}</span><span aria-hidden="true">{menuOpen ? "-" : "+"}</span>
       </button>

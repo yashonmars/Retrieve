@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PasswordField } from "./password-field";
+import { RetrieveLogo } from "./retrieve-logo";
 import { apiRequest } from "../lib/api";
 
 type Stage = "request" | "verify" | "complete";
@@ -73,7 +74,7 @@ export function ForgotPasswordForm() {
 
   return (
     <main className="auth-shell narrow-shell">
-      <header className="site-header"><Link className="brand" href="/">Retrieve<span>.</span></Link></header>
+      <header className="site-header"><RetrieveLogo className="header-retrieve-logo" /></header>
       <section className="auth-card password-reset-card">
         <p className="eyebrow">ACCOUNT RECOVERY</p>
         <h1>{stage === "complete" ? "Password updated" : "Reset your password"}</h1>

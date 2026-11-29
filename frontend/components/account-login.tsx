@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, apiRequest, clearAccessToken, Role, saveAccessToken, User } from "../lib/api";
-import { BennettLockup } from "./bennett-lockup";
+import { RetrieveLogo } from "./retrieve-logo";
 import { PasswordField } from "./password-field";
 
 type LoginResponse = { access_token: string; token_type: string; user: User };
@@ -50,7 +50,7 @@ export function AccountLogin({ role }: { role: Role | "ADMIN" }) {
 
   return (
     <main className="auth-shell narrow-shell vintage-auth-page">
-      <header className="site-header vintage-auth-header"><BennettLockup className="header-bennett-lockup" />{registerPath && <Link className="header-link" href={registerPath}>Create account</Link>}</header>
+      <header className="site-header vintage-auth-header"><RetrieveLogo className="header-retrieve-logo" />{registerPath && <Link className="header-link" href={registerPath}>Create account</Link>}</header>
       <section className="auth-card vintage-auth-card">
         <p className="eyebrow">{isAdmin ? "OWNER ACCESS" : isStaff ? "OFFICE ACCESS" : "CAMPUS COMMUNITY"}</p>
         <h1>{title}</h1>

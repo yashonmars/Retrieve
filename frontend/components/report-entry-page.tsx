@@ -16,7 +16,7 @@ export function ReportEntryPage({ type }: { type: ReportType }) {
         <div className="dashboard-actions back-actions"><Link className="text-link" href={dashboardPath}>← Back to dashboard</Link></div>
         <ReportForm type={type} />
       </>}
-      <footer className="site-footer">Retrieve · Bennett University Lost &amp; Found</footer>
+      <footer className="site-footer">Retrieve</footer>
     </main>
   );
 }

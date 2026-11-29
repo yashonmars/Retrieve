@@ -185,7 +185,7 @@ export default function ReportDetailsPage() {
         </form>
         {claimMessage && <p className={claimMessage.startsWith("Your ownership") ? "form-success" : "notice error-notice"} role="status">{claimMessage}</p>}
       </section>}
-      <footer className="site-footer">Retrieve · Bennett University Lost &amp; Found</footer>
+      <footer className="site-footer">Retrieve</footer>
     </main>
   );
 }
