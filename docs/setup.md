@@ -21,6 +21,7 @@ Tables are created and older local databases are migrated when the process start
 | `FRONTEND_ORIGIN` | Browser origin allowed by CORS. Default `http://localhost:3000`. |
 | `FINDLY_DATABASE_PATH` | SQLite file. Default `findly.db`. |
 | `FINDLY_UPLOAD_DIR` | Photo directory. Default `uploads`. |
+| `SKIP_SIGNUP_OTP` | Set to `true` to temporarily allow campus accounts to sign up and log in without an email code. Set back to `false` to require verification for new accounts. |
 | `VISION_API_URL` | Ollama chat endpoint. Default `http://localhost:11434/api/chat`. |
 | `VISION_MODEL` | Vision model name. Default `qwen2.5vl:3b`. |
 | `VISION_TIMEOUT_SECONDS` | Vision request timeout. Default `60`. |
@@ -60,6 +61,6 @@ From `frontend/`: `bun run test`, `bun run lint`, and `bun x tsc --noEmit`.
 
 ## Production shape
 
-This project has no hosting config and no CI workflow. A single-writer host can keep SQLite if the disk persists. Set `APP_ENV=production`, a long `JWT_SECRET_KEY`, `FRONTEND_ORIGIN` to the real site origin, and persistent `FINDLY_DATABASE_PATH` and `FINDLY_UPLOAD_DIR`. Set the Next.js `FINDLY_BACKEND_URL` to the API URL. Copy the database file and the upload directory together when you back up. Move to PostgreSQL only with a reviewed migration. Alembic is not set up.
+Vercel hosts only the Next.js frontend. FastAPI must also run at a public HTTPS URL for login, signup, and other live features to work. Set Vercel's server-side `FINDLY_BACKEND_URL` to that URL; do not set it to localhost. Set the backend's `APP_ENV=production`, a long `JWT_SECRET_KEY`, and `FRONTEND_ORIGIN` to the exact frontend origin. Keep SQLite and uploaded images on persistent storage. Set the backend's `SKIP_SIGNUP_OTP=true` temporarily if people need to sign up without email codes; set it to `false` to require verification again. When OTP is enabled, configure SMTP settings on the backend host too. Copy the database file and the upload directory together when you back up. Move to PostgreSQL only with a reviewed migration. Alembic is not set up.
 
-Local preview: set APP_ENV=development and SKIP_SIGNUP_OTP=true in backend/.env and restart FastAPI to allow campus signup and login without a code. These accounts still need to verify their email when preview mode ends.
+Temporary no-code signup: set `SKIP_SIGNUP_OTP=true` in the backend host's environment and restart/redeploy the API. New campus accounts can sign in immediately without verifying email. Accounts created during this mode are marked verified, so they remain usable after the switch is turned off. Set it back to `false` to restore email verification for new signups. This switch does not disable password-reset codes. Use this only while email delivery is unavailable.

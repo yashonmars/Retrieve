@@ -207,8 +207,8 @@ def test_old_guest_users_are_kept_when_auth_columns_are_added():
     old_engine.dispose()
 
 
-def test_preview_signup_can_sign_in_until_verification_is_restored(client, monkeypatch, verification_mailbox):
-    monkeypatch.setenv("APP_ENV", "development")
+def test_signup_can_skip_email_code_when_explicitly_enabled_in_production(client, monkeypatch, verification_mailbox):
+    monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("SKIP_SIGNUP_OTP", "true")
     credentials = {"email": "preview@example.org", "password": "preview-password"}
     response = client.post("/api/auth/register", json={**credentials, "name": "Preview User", "role": "CAMPUS_USER"})
@@ -216,5 +216,13 @@ def test_preview_signup_can_sign_in_until_verification_is_restored(client, monke
     assert response.json()["verification_required"] is False
     assert not verification_mailbox
     assert client.post("/api/auth/login", json=credentials).status_code == 200
+
+
+def test_signup_otp_remains_required_when_skip_flag_is_false(client, monkeypatch, verification_mailbox):
     monkeypatch.setenv("APP_ENV", "production")
-    assert client.post("/api/auth/login", json=credentials).status_code == 403
+    monkeypatch.setenv("SKIP_SIGNUP_OTP", "false")
+    email = "otp-still-required@example.test"
+    registered = client.post("/api/auth/register", json={"name": "OTP Required", "email": email, "password": "findly-password-123"})
+    assert registered.status_code == 202
+    assert registered.json()["verification_required"] is True
+    assert client.post("/api/auth/login", json={"email": email, "password": "findly-password-123"}).status_code == 403

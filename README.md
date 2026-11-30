@@ -91,4 +91,4 @@ bun x tsc --noEmit
 
 FastAPI role checks are the authorization boundary. Page guards in the browser only choose where to send someone.
 
-This repository is not deployed. A host would need persistent SQLite and upload storage, a long `JWT_SECRET_KEY`, the real `FRONTEND_ORIGIN`, and `FINDLY_BACKEND_URL` pointing at the API.
+The Next.js frontend may be hosted on Vercel, but login, signup, and other live features also need a separately hosted FastAPI backend. Set Vercel's server-side `FINDLY_BACKEND_URL` to that backend's public HTTPS base URL. On the backend, set a long `JWT_SECRET_KEY`, `APP_ENV=production`, `FRONTEND_ORIGIN` to the frontend's exact origin, and persistent database and upload paths. Configure SMTP if signup verification is enabled. To temporarily allow signup without email codes, set `SKIP_SIGNUP_OTP=true` on the backend and set it back to `false` when email verification is ready.

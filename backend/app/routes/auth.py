@@ -67,11 +67,9 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
-def preview_signup_enabled() -> bool:
-    return (
-        os.getenv("APP_ENV") == "development"
-        and os.getenv("SKIP_SIGNUP_OTP") == "true"
-    )
+def signup_otp_skipped() -> bool:
+    """Allow campus signup without verification only when the host opts in."""
+    return os.getenv("SKIP_SIGNUP_OTP", "false").strip().casefold() == "true"
 
 
 @router.post("/register", response_model=RegistrationResult, status_code=status.HTTP_202_ACCEPTED)
@@ -88,7 +86,7 @@ async def register(payload: UserRegistration, db: Session = Depends(get_db)) -> 
     if existing_user:
         raise HTTPException(status_code=409, detail="An account with that email already exists.")
 
-    skip_otp = preview_signup_enabled()
+    skip_otp = signup_otp_skipped()
     if not skip_otp:
         try:
             mail_settings = get_smtp_settings()
@@ -104,7 +102,9 @@ async def register(payload: UserRegistration, db: Session = Depends(get_db)) -> 
         password_hash=hash_password(payload.password),
         role=payload.role,
         campus_affiliation=(payload.campus_affiliation or "OTHER") if payload.role == "CAMPUS_USER" else None,
-        email_verified=False,
+        # The temporary bypass creates an active account, not a permanently
+        # unverified account that would become unusable when the flag is reset.
+        email_verified=skip_otp,
     )
     db.add(user)
     try:
@@ -158,7 +158,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenRead:
     )
     if not account_matches:
         raise HTTPException(status_code=403, detail="Use the sign-in page for your Retrieve account type.")
-    if not user.email_verified and not (user.role == "CAMPUS_USER" and preview_signup_enabled()):
+    if not user.email_verified and not (user.role == "CAMPUS_USER" and signup_otp_skipped()):
         raise HTTPException(status_code=403, detail="Verify your email address before signing in.")
     user.last_login_at = current_time()
     record_activity(
