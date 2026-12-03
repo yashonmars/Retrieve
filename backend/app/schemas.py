@@ -83,6 +83,7 @@ class UserRead(BaseModel):
     email: str
     role: RoleName
     campus_affiliation: CampusAffiliation | None
+    profile_picture_url: str | None
     created_at: datetime
 
 
@@ -94,6 +95,7 @@ class ProfileRead(BaseModel):
     email: str
     role: RoleName
     campus_affiliation: CampusAffiliation | None
+    profile_picture_url: str | None
     is_active: bool
     email_verified: bool
     created_at: datetime

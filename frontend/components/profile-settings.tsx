@@ -4,8 +4,9 @@ import { FormEvent, useEffect, useState } from "react";
 import { DashboardHeader, useFindlyUser } from "./auth";
 import { apiRequest, saveAccessToken } from "../lib/api";
 import { PasswordField } from "./password-field";
+import { ProfilePicture } from "./profile-picture";
 
-type Profile = { name: string; email: string; role: string; campus_affiliation: string | null; is_active: boolean; email_verified: boolean };
+type Profile = { id: number; name: string; email: string; role: string; campus_affiliation: string | null; profile_picture_url: string | null; is_active: boolean; email_verified: boolean };
 type Preferences = { in_app_matches: boolean; in_app_claims: boolean; in_app_handovers: boolean; in_app_recovery: boolean; email_matches: boolean; email_claims: boolean; email_handovers: boolean; email_recovery: boolean };
 const defaultPreferences: Preferences = { in_app_matches: true, in_app_claims: true, in_app_handovers: true, in_app_recovery: true, email_matches: false, email_claims: false, email_handovers: false, email_recovery: false };
 
@@ -55,6 +56,7 @@ export function ProfileSettings() {
   return <main className="auth-shell"><DashboardHeader user={user} />{error ? <p className="notice error-notice">{error}</p> : <section className="form-panel-v2 profile-settings">
     <p className="eyebrow">ACCOUNT SETTINGS</p><h1>Your profile</h1><p className="muted-copy">Manage your campus account and how Retrieve contacts you.</p>
     {profile && <p className="profile-account-state">{profile.campus_affiliation ?? "Campus member"} · Account {profile.is_active ? "active" : "inactive"} · Email {profile.email_verified ? "verified" : "not verified"}</p>}
+    {profile && <ProfilePicture userId={profile.id} name={profile.name} pictureUrl={profile.profile_picture_url} showLabel />}
     <form className="report-form-v2" onSubmit={(event) => void saveProfile(event)}>
       <label>Name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label>Campus affiliation<select value={affiliation ?? "OTHER"} onChange={(event) => setAffiliation(event.target.value)}><option value="STUDENT">Student</option><option value="FACULTY">Faculty / academic staff</option><option value="HOUSEKEEPING">Housekeeping / facilities</option><option value="OTHER">Other campus member</option></select></label>

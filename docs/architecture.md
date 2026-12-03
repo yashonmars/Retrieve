@@ -61,7 +61,7 @@ Important tables:
 
 | Table | Holds |
 | --- | --- |
-| `users` | Account, password hash, role, affiliation, active flag. |
+| `users` | Account, password hash, role, affiliation, active flag, and a profile-picture file name. |
 | `reports` | Lost or Found report, optional latitude/longitude/accuracy, manual or device source, and general campus landmark. The SQLite type/date columns are `report_type` and `item_date`. |
 | `notification_preferences` | Per-user in-app and optional email categories; email choices start disabled. |
 | `report_ai_analyses` | Saved vision output, separate from the fields the person submitted. |
@@ -91,7 +91,7 @@ erDiagram
 
 Report statuses are `OPEN`, `UNDER_REVIEW`, `MATCHED`, `CLAIM_PENDING`, `CLAIMED`, `RETURNED`, and `CLOSED`. New reports start at `OPEN`. Only a confirmed handover marks the Found report `RETURNED`.
 
-Found images are JPEG, PNG, or WebP, up to 5 MB, stored under the upload directory. `GET /api/reports/{id}/image` serves a photo to the report owner, Staff, or Admin.
+Found images are JPEG, PNG, or WebP, up to 5 MB, stored under the upload directory. `GET /api/reports/{id}/image` serves a photo to the report owner, Staff, or Admin. Profile pictures are JPEG, PNG, or WebP, up to 2 MB, stored separately under `uploads/profile_pictures/`; their endpoint only serves the signed-in account's picture.
 
 Passwords are hashed. They are not part of API responses. Private claim details are returned only to the claimant and to Staff or Admin claim endpoints. Do not store ID numbers or ID document copies.
 

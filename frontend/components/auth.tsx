@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { RetrieveLogo } from "./retrieve-logo";
+import { ProfilePicture } from "./profile-picture";
 import { ApiError, apiRequest, CampusAffiliation, clearAccessToken, getAccessToken, Role, User } from "../lib/api";
 
 const homeByRole: Record<Role, string> = {
@@ -101,6 +102,7 @@ export function DashboardHeader({ user }: { user: User | null }) {
         {user && <Link className="notification-link" href="/notifications" aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ""}`}>
           <span aria-hidden="true">♢</span> Notifications{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
         </Link>}
+        {user && <ProfilePicture userId={user.id} name={user.name} pictureUrl={user.profile_picture_url} />}
         {user && <span>{user.name} - {user.role.endsWith("ADMIN") ? (user.role === "MAIN_ADMIN" ? "Main Admin" : "Secondary Admin") : user.role === "STAFF" ? "Lost & Found Staff" : affiliationLabels[user.campus_affiliation ?? "OTHER"]}</span>}
         <button className="secondary-button small-button" type="button" onClick={logout}>Log out</button>
       </div>

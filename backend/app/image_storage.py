@@ -13,6 +13,7 @@ DEFAULT_UPLOAD_ROOT = BACKEND_ROOT / "uploads"
 configured_upload_root = Path(os.getenv("FINDLY_UPLOAD_DIR") or str(DEFAULT_UPLOAD_ROOT)).expanduser()
 UPLOAD_ROOT = configured_upload_root if configured_upload_root.is_absolute() else BACKEND_ROOT / configured_upload_root
 FOUND_UPLOAD_DIR = UPLOAD_ROOT / "found_items"
+PROFILE_PICTURE_DIR = UPLOAD_ROOT / "profile_pictures"
 
 IMAGE_TYPES = {
     "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),

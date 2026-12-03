@@ -70,6 +70,8 @@ def migrate_user_accounts(database_engine) -> None:
             connection.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(24) NOT NULL DEFAULT 'CAMPUS_USER'"))
         if "campus_affiliation" not in existing_columns:
             connection.execute(text("ALTER TABLE users ADD COLUMN campus_affiliation VARCHAR(24)"))
+        if "profile_picture_filename" not in existing_columns:
+            connection.execute(text("ALTER TABLE users ADD COLUMN profile_picture_filename VARCHAR(80)"))
         if "is_active" not in existing_columns:
             connection.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
         if "auth_version" not in existing_columns:

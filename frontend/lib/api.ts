@@ -61,6 +61,7 @@ export type User = {
   email: string;
   role: Role;
   campus_affiliation: CampusAffiliation | null;
+  profile_picture_url: string | null;
   created_at: string;
 };
 

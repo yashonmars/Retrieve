@@ -6,7 +6,7 @@ Project team: **Retrievers**.
 
 The browser never decides who owns an item. Match scores and optional vision suggestions are hints. Staff confirm identity before a return is recorded.
 
-Campus members have account settings, secure password changes, notification choices, protected report editing, optional GPS assistance, and a privacy-preserving live discovery view. Email-event notices are optional and generic. The public `/archive` continues to show the sample landing-page collection.
+Campus members have account settings, profile pictures, secure password changes, notification choices, protected report editing, optional GPS assistance, and a privacy-preserving live discovery view. Email-event notices are optional and generic. The public `/archive` continues to show the sample landing-page collection.
 
 ## Layout
 

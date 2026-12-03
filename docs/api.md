@@ -20,6 +20,9 @@ The Next.js app proxies `/api/*` to FastAPI. Handlers live in `backend/app/route
 - `GET /api/profile` returns the signed-in campus user's name, email, role, affiliation, active state, and email verification state. It never returns a password hash.
 - `PATCH /api/profile` updates name and campus affiliation only. Email, role, verification, and active status cannot be changed here.
 - `POST /api/profile/password` verifies the current password, hashes the new password, invalidates existing tokens, returns a fresh token for the current browser, and sends a best-effort password-change notice.
+- `POST /api/profile/picture` lets any signed-in campus member, Staff member, or Admin upload a JPEG, PNG, or WebP image up to 2 MB. The server checks the file signature and stores the image under the upload directory, not in SQLite.
+- `GET /api/profile/picture` returns only the signed-in account's picture. It requires authentication and uses private, no-store caching.
+- `DELETE /api/profile/picture` removes the signed-in account's picture. All three picture endpoints reject unauthenticated requests; users cannot read or replace another account's picture.
 - `GET` and `PUT /api/profile/notifications` read and update in-app and optional email notification choices. Email defaults off. Event emails contain only a generic sign-in reminder, not item details or ownership evidence.
 
 ## Reports

@@ -24,6 +24,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(24), nullable=False, default="CAMPUS_USER")
     campus_affiliation: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    profile_picture_filename: Mapped[str | None] = mapped_column(String(80), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     auth_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -45,6 +46,11 @@ class User(Base):
     )
 
     reports: Mapped[list["Report"]] = relationship(back_populates="reporter")
+
+    @property
+    def profile_picture_url(self) -> str | None:
+        """Expose only the protected API path, never the stored file name."""
+        return "/api/profile/picture" if self.profile_picture_filename else None
 
 
 class NotificationPreference(Base):
