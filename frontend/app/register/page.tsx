@@ -27,11 +27,12 @@ export default function CampusRegisterPage() {
       return;
     }
     try {
-      const result = await apiRequest<{ message: string; verification_required: boolean }>("/api/auth/register", {
+      const result = await apiRequest<{ message: string; verification_required: boolean; verification_delivery_failed: boolean }>("/api/auth/register", {
         method: "POST",
         body: JSON.stringify({ name, email, password, role: "CAMPUS_USER", campus_affiliation: campusAffiliation }),
       });
-      router.replace(result.verification_required === false ? "/login" : `/verify-email?email=${encodeURIComponent(email.trim())}&portal=CAMPUS_USER`);
+      const deliveryHint = result.verification_delivery_failed ? "&delivery=retry" : "";
+      router.replace(result.verification_required === false ? "/login" : `/verify-email?email=${encodeURIComponent(email.trim())}&portal=CAMPUS_USER${deliveryHint}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not create your campus account.");
     } finally {

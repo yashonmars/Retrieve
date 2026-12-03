@@ -67,6 +67,68 @@ def owner_headers(client: TestClient) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
+def test_admin_smtp_status_and_test_email_only_target_verified_admin(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.routes import admin as admin_routes
+
+    monkeypatch.setattr(admin_routes, "get_smtp_settings", lambda: SimpleNamespace(sender="retrieve.lostfound@gmail.com"))
+    monkeypatch.setattr(admin_routes, "check_smtp_connection", lambda _settings: None)
+    sent_to = []
+    monkeypatch.setattr(admin_routes, "send_test_email", lambda _settings, recipient: sent_to.append(recipient))
+
+    assert client.get("/api/admin/email/status").status_code == 403
+    campus = create_account(client, "CAMPUS_USER", "smtp-campus@example.test")
+    campus_headers = {"Authorization": f"Bearer {campus['access_token']}"}
+    assert client.get("/api/admin/email/status", headers=campus_headers).status_code == 403
+    assert client.post("/api/admin/email/test", headers=campus_headers).status_code == 403
+
+    headers = owner_headers(client)
+    status_response = client.get("/api/admin/email/status", headers=headers)
+    assert status_response.status_code == 200
+    assert status_response.json()["status"] == "READY"
+    assert status_response.json()["sender_email"] == "retrieve.lostfound@gmail.com"
+    assert "password" not in status_response.text.lower()
+
+    sent = client.post("/api/admin/email/test", headers=headers)
+    assert sent.status_code == 200
+    assert sent.json()["status"] == "SENT"
+    assert sent_to == ["yashonmars@gmail.com"]
+    logged = client.get("/api/admin/email/status", headers=headers).json()
+    assert logged["last_test_status"] == "SENT"
+    assert logged["delivery_logs"][0]["status"] == "SENT"
+    assert "y***@gmail.com" in logged["delivery_logs"][0]["summary"]
+
+
+def test_admin_smtp_test_sanitizes_errors_and_is_rate_limited(client, monkeypatch):
+    from types import SimpleNamespace
+    import smtplib
+
+    from backend.app.routes import admin as admin_routes
+
+    monkeypatch.setattr(admin_routes, "get_smtp_settings", lambda: SimpleNamespace(sender="retrieve.lostfound@gmail.com"))
+    monkeypatch.setattr(admin_routes, "check_smtp_connection", lambda _settings: None)
+    monkeypatch.setattr(
+        admin_routes,
+        "send_test_email",
+        lambda *_args: (_ for _ in ()).throw(smtplib.SMTPAuthenticationError(535, b"private app password")),
+    )
+    headers = owner_headers(client)
+    failed = client.post("/api/admin/email/test", headers=headers)
+    assert failed.status_code == 502
+    assert "private app password" not in failed.text
+    status_response = client.get("/api/admin/email/status", headers=headers).json()
+    assert status_response["last_test_status"] == "FAILED"
+    assert "authentication_failed" in status_response["delivery_logs"][0]["summary"]
+    assert "y***@gmail.com" in status_response["delivery_logs"][0]["summary"]
+    assert "yashonmars@gmail.com" not in status_response["delivery_logs"][0]["summary"]
+
+    monkeypatch.setattr(admin_routes, "send_test_email", lambda *_args: None)
+    assert client.post("/api/admin/email/test", headers=headers).status_code == 200
+    assert client.post("/api/admin/email/test", headers=headers).status_code == 200
+    assert client.post("/api/admin/email/test", headers=headers).status_code == 429
+
+
 def test_admin_apis_reject_anonymous_campus_and_staff(client: TestClient):
     assert client.get("/api/admin/dashboard").status_code == 403
     campus = create_account(client, "CAMPUS_USER", "campus@example.test")

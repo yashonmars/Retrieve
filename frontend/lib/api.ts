@@ -171,6 +171,17 @@ export type AdminSettings = {
   campus_registration_enabled: boolean;
 };
 
+export type AdminEmailStatus = {
+  configured: boolean;
+  available: boolean;
+  sender_email: string | null;
+  status: "READY" | "UNAVAILABLE" | "NOT_CONFIGURED";
+  error_code: string | null;
+  last_test_status: "SENT" | "FAILED" | null;
+  last_test_at: string | null;
+  delivery_logs: { id: number; email_type: string; recipient_hint: string; status: "SENT" | "FAILED"; summary: string; error_code: string | null; created_at: string }[];
+};
+
 export type Report = {
   id: number;
   user_id: number | null;

@@ -1,12 +1,12 @@
 # Verification and Milestone II evidence
 
-Checked on 2026-12-03 in the repository workspace. This page records commands actually run; it is not a claim that SMTP, Ollama, or Vercel services were live.
+Checked on 2026-12-04 in the repository workspace. This page records commands actually run; it is not a claim that real SMTP, Ollama, or Vercel services were live.
 
 ## Results
 
 | Check | Result |
 | --- | --- |
-| Backend: `python -m pytest backend/tests -q` | 88 passed, 0 failed, 0 skipped, no warnings. |
+| Backend: `python -m pytest backend/tests -q` | 104 passed, 0 failed, 0 skipped. SMTP tests use a mocked transport. |
 | Backend lint: `python -m pylint backend/tests/test_auth.py` | No findings; 10.00/10. |
 | Backend lint: `python -m pylint backend/app/routes/ai.py` | No findings; 10.00/10. |
 | Backend startup: `GET /api/health` with an isolated SQLite database | HTTP 200; `{"status":"ok","service":"Retrieve API"}`. |
@@ -15,13 +15,15 @@ Checked on 2026-12-03 in the repository workspace. This page records commands ac
 | Frontend: `bun x tsc --noEmit` | Passed when run after Next.js generated its route types. |
 | Frontend: `bun run build` | Passed; Next.js generated static pages and dynamic report/discovery routes. |
 
+The SMTP tests cover Gmail STARTTLS configuration, encryption conflicts, HTML and plain-text OTP rendering, escaped template content, safe error codes, header-injection rejection, and transient-send retries. Auth tests cover registration delivery failure and resend, verification OTP expiry, five-attempt lockout, resend cooldown, password reset, session invalidation, and security email. Notification tests cover preference-based queueing and duplicate suppression. Admin API tests cover authorization, delivery only to the signed-in verified Admin address, sanitized failure details, and test-send rate limiting. Automated tests did not connect to Gmail or send real messages.
+
 The new API tests exercise profile permissions, password change and token refresh, preference persistence and hiding, report edits and claim/handover locks, photo replacement and AI-analysis invalidation, GPS validation and distance signals, match-decision preservation, duplicate hints, live archive privacy and claim submission, AI status with a mock Ollama response, and rate-limit behavior.
 
 The existing test suite exercises the prior registration/login/OTP rules, Staff/Admin role checks, report and image workflows, AI failure handling, claims, handovers, notifications, and analytics.
 
 ## External checks not performed
 
-- No real Gmail/SMTP delivery was attempted; sender credentials are external configuration.
+- The private backend environment has SMTP credentials present and enabled, but no real email was sent from this implementation run. Use the manual command below or the Admin-only test button when you are ready to receive a test message.
 - Ollama readiness was tested with a mock response. No live model inference or accuracy measurement was performed.
 - No automated end-to-end browser session or genuine screenshots were recorded for this milestone.
 - No external Vercel deployment was triggered. The frontend and FastAPI service must be configured separately as described in [deployment.md](deployment.md).
@@ -32,6 +34,7 @@ From the repository root:
 
 ```powershell
 python -m pytest backend/tests -q
+python -m pytest backend/tests/test_email_service.py backend/tests/test_auth_email_flows.py -q
 cd frontend
 bun run test
 bun run lint

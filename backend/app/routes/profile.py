@@ -1,5 +1,8 @@
 """Campus-user profile and account settings."""
 
+import asyncio
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -16,8 +19,10 @@ from ..schemas import (
     UserRead,
 )
 from ..services.audit import record_activity
+from ..services.email import get_smtp_settings, send_password_changed_email
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("", response_model=ProfileRead)
@@ -49,7 +54,7 @@ def update_profile(
 
 
 @router.post("/password", response_model=TokenRead)
-def change_password(
+async def change_password(
     payload: PasswordChange,
     user: User = Depends(require_roles("CAMPUS_USER")),
     db: Session = Depends(get_db),
@@ -74,6 +79,11 @@ def change_password(
     )
     db.commit()
     db.refresh(user)
+    try:
+        await asyncio.to_thread(send_password_changed_email, get_smtp_settings(), user.email)
+    except Exception as error:
+        # Changing the password and revoking old sessions must not depend on SMTP.
+        logger.info("Password-change notice delivery failed (%s).", type(error).__name__)
     # Give this browser a fresh token; every previously issued token is invalid now.
     return TokenRead(access_token=create_access_token(user), user=UserRead.model_validate(user))
 

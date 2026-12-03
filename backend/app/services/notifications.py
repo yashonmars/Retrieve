@@ -6,7 +6,6 @@ import logging
 
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session as ORMSession
-from sqlalchemy.orm import Session
 
 from ..models import NotificationPreference, User, UserNotification, current_time
 from .email import get_smtp_settings, send_notification_email
@@ -27,23 +26,28 @@ def _preference_group(notification_type: str) -> str:
     return "claims"
 
 
-def _deliver_generic_email(recipient: str) -> None:
+def _deliver_generic_email(recipient: str, notification_type: str) -> None:
     try:
-        send_notification_email(get_smtp_settings(), recipient)
-    except Exception:
+        send_notification_email(get_smtp_settings(), recipient, notification_type)
+    except Exception:  # pylint: disable=broad-exception-caught
         # Mail is optional and must never break a report, claim, or handover action.
         logger.info("Optional Retrieve notification email could not be sent.")
 
 
 @event.listens_for(ORMSession, "after_commit")
 def _dispatch_notification_emails(session: ORMSession) -> None:
-    recipients = session.info.pop("retrieve_notification_emails", [])
-    for recipient in recipients:
-        _email_executor.submit(_deliver_generic_email, recipient)
+    deliveries = session.info.pop("retrieve_notification_emails", [])
+    for recipient, notification_type in deliveries:
+        try:
+            _email_executor.submit(_deliver_generic_email, recipient, notification_type)
+        except Exception:  # pylint: disable=broad-exception-caught
+            # Even a worker shutdown during application teardown cannot break
+            # the report/claim/handover that has already committed.
+            logger.info("Optional Retrieve notification email could not be queued.")
 
 
 def notify_user(
-    db: Session,
+    db: ORMSession,
     user_id: int | None,
     *,
     title: str,
@@ -81,5 +85,6 @@ def notify_user(
         recipient = db.scalar(select(User.email).where(User.id == user_id))
         if recipient:
             session_queue = db.info.setdefault("retrieve_notification_emails", [])
-            if recipient not in session_queue:
-                session_queue.append(recipient)
+            delivery = (recipient, notification_type)
+            if delivery not in session_queue:
+                session_queue.append(delivery)

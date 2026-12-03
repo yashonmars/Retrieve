@@ -7,6 +7,7 @@ from backend import main
 from backend.app.models import MatchReview, NotificationPreference, OwnershipClaim, Report, ReportAIAnalysis, User, UserNotification
 from backend.app.rate_limit import SlidingWindowLimiter
 from backend.app.services.notifications import notify_user
+from backend.app.services import notifications as notification_service
 from backend.app.routes import reports as report_routes
 from backend.app.routes import ai as ai_routes
 from backend.tests.test_auth import client, login, register
@@ -141,6 +142,37 @@ def test_preference_can_disable_in_app_match_alerts(client):
         hidden = db.scalar(select(UserNotification).where(UserNotification.user_id == user.id))
         assert hidden is not None and hidden.is_hidden
     assert client.get("/api/notifications", headers={"Authorization": f"Bearer {token}"}).json() == []
+
+
+def test_opted_in_email_notice_is_queued_once_and_contains_no_private_details(client, monkeypatch):
+    register(client, "CAMPUS_USER", "notify-email@example.test")
+    queued = []
+    monkeypatch.setattr(notification_service._email_executor, "submit", lambda *args: queued.append(args))
+    with Session(main.engine) as db:
+        user = db.scalar(select(User).where(User.email == "notify-email@example.test"))
+        assert user is not None
+        db.add(NotificationPreference(user_id=user.id, email_matches=True))
+        db.commit()
+        notify_user(
+            db,
+            user.id,
+            title="Match found",
+            message="Possible match for a private lost report.",
+            notification_type="POSSIBLE_MATCH",
+        )
+        db.commit()
+        notify_user(
+            db,
+            user.id,
+            title="Match found again",
+            message="Possible match for a private lost report.",
+            notification_type="POSSIBLE_MATCH",
+        )
+        db.commit()
+
+    assert len(queued) == 1
+    assert queued[0][0] is notification_service._deliver_generic_email
+    assert queued[0][1:] == ("notify-email@example.test", "POSSIBLE_MATCH")
 
 
 def test_safe_archive_detail_can_submit_a_claim_without_exposing_full_report(client):

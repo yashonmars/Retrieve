@@ -24,14 +24,14 @@ Tables are created and older local databases are migrated when the process start
 | `VISION_API_URL` | Ollama chat endpoint. Default `http://localhost:11434/api/chat`. |
 | `VISION_MODEL` | Vision model name. Default `qwen2.5vl:3b`. |
 | `VISION_TIMEOUT_SECONDS` | Vision request timeout. Default `60`. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_SSL` | Signup and password-reset email. Empty host means those endpoints return `503`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_TLS`, `SMTP_USE_SSL`, `SMTP_TIMEOUT`, `SMTP_ENABLED` | Signup verification, password reset, account-security, and optional event email. Credentials are server-only. |
 | `SKIP_SIGNUP_OTP` | Development preview only. Production ignores this switch and always requires signup email verification. |
 
 Do not commit `.env`, Admin passwords, or a database that holds real campus data.
 
 ### Gmail SMTP
 
-For a Gmail sender, enable 2-Step Verification on that mailbox and create a Google App Password. Use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` set to the full Gmail address, `SMTP_PASSWORD` set to the App Password, `SMTP_FROM_EMAIL` set to that same address, and `SMTP_USE_SSL=false` (the sender uses STARTTLS). Never use the normal Gmail sign-in password. Put these values only in the backend secret environment. Delivery still depends on the account's current Google settings and SMTP access; run a real signup/reset flow on the deployed backend to verify it.
+The dedicated Retrieve Gmail sender is `retrieve.lostfound@gmail.com`. Enable 2-Step Verification and create a Google App Password. Use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, the sender address for `SMTP_USERNAME` and `SMTP_FROM_EMAIL`, the App Password as `SMTP_PASSWORD`, and `SMTP_USE_TLS=true` with `SMTP_USE_SSL=false`. Never use the normal Gmail sign-in password. Put credentials only in `backend/.env` or the backend secret manager. See [SMTP setup](smtp-setup.md) for the Admin status panel and real delivery test command.
 
 ## Connect an email sender
 

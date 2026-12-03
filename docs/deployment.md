@@ -23,7 +23,11 @@ SMTP_PORT=587
 SMTP_USERNAME=<sender username>
 SMTP_PASSWORD=<sender app password or credential>
 SMTP_FROM_EMAIL=<verified sender address>
+SMTP_FROM_NAME=Retrieve
+SMTP_USE_TLS=true
 SMTP_USE_SSL=false
+SMTP_TIMEOUT=15
+SMTP_ENABLED=true
 SKIP_SIGNUP_OTP=false
 ```
 

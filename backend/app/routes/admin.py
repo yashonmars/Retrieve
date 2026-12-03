@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,9 @@ from backend.app.services.report_status import validate_report_status_change
 from backend.app.schemas import (
     ActivityRead,
     AdminDashboardRead,
+    AdminEmailDeliveryLogRead,
+    AdminEmailStatusRead,
+    AdminEmailTestRead,
     AdminSettingsRead,
     AdminSettingsUpdate,
     AdminUserRead,
@@ -44,6 +47,16 @@ from backend.app.services.audit import record_activity
 from backend.app.services.ownership_verification import validate_claim_decision
 from backend.app.services.report_matching import match_responses as scored_match_responses
 from backend.app.routes.reports import report_response
+from backend.app.rate_limit import limit_request
+from backend.app.services.email import (
+    EmailNotConfigured,
+    check_smtp_connection,
+    get_smtp_settings,
+    list_smtp_delivery_logs,
+    mask_email_address,
+    send_test_email,
+    smtp_error_code,
+)
 
 
 router = APIRouter(prefix="/api/admin", tags=["platform admin"])
@@ -968,6 +981,120 @@ def update_settings(
     )
     db.commit()
     return read_settings(admin, db)
+
+
+@router.get("/email/status", response_model=AdminEmailStatusRead)
+def email_service_status(
+    _: User = Depends(require_roles(*ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+) -> AdminEmailStatusRead:
+    """Show safe SMTP health and recent Admin test-mail outcomes."""
+    settings = None
+    try:
+        settings = get_smtp_settings()
+    except EmailNotConfigured:
+        pass
+
+    configured = settings is not None
+    available = False
+    error_code = None
+    if settings is not None:
+        try:
+            check_smtp_connection(settings)
+            available = True
+        except Exception as error:
+            error_code = smtp_error_code(error)
+
+    events = db.scalars(
+        select(ActivityLog)
+        .where(
+            ActivityLog.target_type == "email_test",
+            ActivityLog.event_type.in_(("EMAIL_TEST_SENT", "EMAIL_TEST_FAILED")),
+        )
+        .order_by(ActivityLog.created_at.desc())
+        .limit(10)
+    ).all()
+    delivery_logs = [
+        AdminEmailDeliveryLogRead(
+            id=event.id,
+            email_type="smtp_test",
+            recipient_hint=(
+                event.summary.removeprefix("SMTP test email sent to ").rstrip(".")
+                if event.event_type == "EMAIL_TEST_SENT"
+                else event.summary.removeprefix("SMTP test email failed for ").split(" (", 1)[0]
+            ),
+            status="SENT" if event.event_type == "EMAIL_TEST_SENT" else "FAILED",
+            summary=event.summary,
+            error_code=(event.summary.rsplit("(", 1)[-1].rstrip(").") if event.event_type == "EMAIL_TEST_FAILED" and "(" in event.summary else None),
+            created_at=event.created_at,
+        )
+        for event in events
+    ]
+    delivery_logs.extend(
+        AdminEmailDeliveryLogRead.model_validate(entry)
+        for entry in list_smtp_delivery_logs(20)
+    )
+    delivery_logs.sort(
+        key=lambda entry: (
+            entry.created_at.replace(tzinfo=timezone.utc)
+            if entry.created_at.tzinfo is None
+            else entry.created_at.astimezone(timezone.utc)
+        ),
+        reverse=True,
+    )
+    delivery_logs = delivery_logs[:20]
+    last_event = events[0] if events else None
+    return AdminEmailStatusRead(
+        configured=configured,
+        available=available,
+        sender_email=settings.sender if settings else None,
+        status="READY" if available else "UNAVAILABLE" if configured else "NOT_CONFIGURED",
+        error_code=error_code,
+        last_test_status=("SENT" if last_event.event_type == "EMAIL_TEST_SENT" else "FAILED") if last_event else None,
+        last_test_at=last_event.created_at if last_event else None,
+        delivery_logs=delivery_logs,
+    )
+
+
+@router.post("/email/test", response_model=AdminEmailTestRead)
+def send_admin_test_email(
+    request: Request,
+    admin: User = Depends(require_roles(*ADMIN_ROLES)),
+    db: Session = Depends(get_db),
+) -> AdminEmailTestRead:
+    """Send a rate-limited test only to the signed-in, verified Admin's mailbox."""
+    limit_request(request, "admin-email-test", str(admin.id), limit=3, window_seconds=3600)
+    if not admin.email or not admin.email_verified:
+        raise HTTPException(status_code=403, detail="A verified Admin email address is required for this test.")
+    try:
+        settings = get_smtp_settings()
+        send_test_email(settings, admin.email)
+    except Exception as error:
+        code = smtp_error_code(error)
+        record_activity(
+            db,
+            actor_user_id=admin.id,
+            event_type="EMAIL_TEST_FAILED",
+            summary=f"SMTP test email failed for {mask_email_address(admin.email)} ({code}).",
+            target_type="email_test",
+            target_id=admin.id,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=502,
+            detail="Test email delivery failed. Review the sanitized email status in Admin settings.",
+        ) from None
+
+    record_activity(
+        db,
+        actor_user_id=admin.id,
+        event_type="EMAIL_TEST_SENT",
+        summary=f"SMTP test email sent to {mask_email_address(admin.email)}.",
+        target_type="email_test",
+        target_id=admin.id,
+    )
+    db.commit()
+    return AdminEmailTestRead(status="SENT", message="The test email was sent to your verified Admin address.")
 
 
 @router.get("/notifications", response_model=list[NotificationRead])

@@ -222,6 +222,11 @@ h1, h2, h3, .welcome-card h1, .dashboard-intro h1, .admin-page-heading h1 { font
 .dashboard-intro h1 { color: #352820; }
 .eyebrow { color: #8c6a4d; }
 .muted-copy, .lead, .intro-copy { color: #806b5a; }
+.email-admin-panel { margin-top: 1rem; }
+.email-delivery-log { margin-top: 1.25rem; border-top: 1px solid #d9c9b7; padding-top: .75rem; }
+.email-delivery-log h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.email-delivery-log ul { margin: 0; padding-left: 1.2rem; color: #536b77; font-size: .9rem; }
+.email-delivery-log li { padding: .3rem 0; }
 .admin-layout { gap: 21px; }
 .admin-sidebar { border-color: #d3c0ac; border-radius: 3px 10px 4px 8px; background: #eee0cf; }
 .admin-nav-link { color: #765e4c; }

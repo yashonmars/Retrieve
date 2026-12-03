@@ -35,6 +35,8 @@ from ..services.email import (
     get_smtp_settings,
     send_email_verification_email,
     send_password_reset_email,
+    send_password_changed_email,
+    send_welcome_email,
 )
 
 
@@ -44,7 +46,7 @@ RESET_CODE_TTL = timedelta(minutes=10)
 RESET_CODE_RESEND_WAIT = timedelta(seconds=60)
 RESET_CODE_MAX_ATTEMPTS = 5
 GENERIC_RESET_MESSAGE = "If this email belongs to an active Retrieve account, check its inbox for a password reset code."
-GENERIC_VERIFICATION_MESSAGE = "If this email belongs to an unverified Retrieve account, a verification code will be sent."
+GENERIC_VERIFICATION_MESSAGE = "If this email belongs to an unverified Retrieve account, a code will be sent. If it does not arrive, you can request another after 60 seconds."
 VERIFICATION_CODE_TTL = timedelta(minutes=10)
 VERIFICATION_CODE_RESEND_WAIT = timedelta(seconds=60)
 VERIFICATION_CODE_MAX_ATTEMPTS = 5
@@ -139,6 +141,7 @@ async def register(payload: UserRegistration, request: Request, db: Session = De
     except IntegrityError as error:
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with that email already exists.") from error
+    delivery_failed = False
     try:
         await asyncio.to_thread(send_email_verification_email, mail_settings, email, otp)
     except Exception as error:
@@ -146,7 +149,16 @@ async def register(payload: UserRegistration, request: Request, db: Session = De
         db.delete(verification_code)
         db.commit()
         logger.error("Verification email delivery failed (%s).", type(error).__name__)
-    return RegistrationResult(verification_required=True, message="Account created. Check your email for a six-digit verification code.")
+        delivery_failed = True
+    return RegistrationResult(
+        verification_required=True,
+        verification_delivery_failed=delivery_failed,
+        message=(
+            "Account created, but the email could not be delivered. Use the resend option on the verification page."
+            if delivery_failed
+            else "Account created. Check your email for a six-digit verification code."
+        ),
+    )
 
 
 @router.post("/login", response_model=TokenRead)
@@ -185,7 +197,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     response_model=PasswordResetMessage,
     summary="Verify a new campus account email address",
 )
-def verify_email(payload: EmailVerificationRequest, request: Request, db: Session = Depends(get_db)) -> PasswordResetMessage:
+async def verify_email(payload: EmailVerificationRequest, request: Request, db: Session = Depends(get_db)) -> PasswordResetMessage:
     """Activate a campus account after checking its single-use email code."""
     invalid_code = HTTPException(status_code=400, detail="The code is invalid or expired.")
     limit_request(request, "verify-email", payload.email, limit=8, window_seconds=600)
@@ -221,6 +233,11 @@ def verify_email(payload: EmailVerificationRequest, request: Request, db: Sessio
         target_id=user.id,
     )
     db.commit()
+    try:
+        await asyncio.to_thread(send_welcome_email, get_smtp_settings(), user.email, user.name)
+    except Exception as error:
+        # Verification remains successful even if the optional welcome email fails.
+        logger.info("Welcome email delivery failed (%s).", type(error).__name__)
     return PasswordResetMessage(message="Email verified. You can now sign in.")
 
 
@@ -338,7 +355,7 @@ async def request_password_reset(
     response_model=PasswordResetMessage,
     summary="Verify a password reset code and save a new password",
 )
-def reset_password(
+async def reset_password(
     payload: ResetPasswordRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -379,6 +396,11 @@ def reset_password(
         target_id=user.id,
     )
     db.commit()
+    try:
+        await asyncio.to_thread(send_password_changed_email, get_smtp_settings(), user.email)
+    except Exception as error:
+        # The password change has already completed; a security-email failure cannot undo it.
+        logger.info("Password-change notice delivery failed (%s).", type(error).__name__)
     return PasswordResetMessage(message="Your password has been reset. You can now sign in with the new password.")
 
 

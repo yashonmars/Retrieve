@@ -3,6 +3,7 @@
 Read these in order when you are new to the repository.
 
 - [Setup](setup.md) — install, environment variables, and how to run both processes
+- [SMTP setup](smtp-setup.md) — Gmail App Password, SMTP test, and email-security behavior
 - [Architecture](architecture.md) — processes, roles, data, and trust boundaries
 - [Workflows](workflows.md) — routes for reports, matches, claims, handovers, and notifications
 - [HTTP API](api.md) — the endpoints the UI calls

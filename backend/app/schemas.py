@@ -35,6 +35,13 @@ def _validate_email(value: str) -> str:
     return lowered
 
 
+def _validate_password_strength(value: str) -> str:
+    """Require a basic minimum length plus both letters and numbers."""
+    if len(value) < 8 or not any(character.isalpha() for character in value) or not any(character.isdigit() for character in value):
+        raise ValueError("Use at least 8 characters, including at least one letter and one number.")
+    return value
+
+
 class UserRegistration(BaseModel):
     """Payload used to register a new user."""
 
@@ -101,6 +108,11 @@ class ProfileUpdate(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return _validate_password_strength(value)
 
 
 class NotificationPreferenceRead(BaseModel):
@@ -180,6 +192,11 @@ class ResetPasswordRequest(BaseModel):
     otp: str = Field(pattern=r"^[0-9]{6}$")
     new_password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return _validate_password_strength(value)
+
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
@@ -195,6 +212,7 @@ class PasswordResetMessage(BaseModel):
 class RegistrationResult(BaseModel):
     message: str
     verification_required: bool
+    verification_delivery_failed: bool = False
 
 
 class ActivityRead(BaseModel):
@@ -397,6 +415,32 @@ class AdminSettingsRead(BaseModel):
 
 class AdminSettingsUpdate(BaseModel):
     campus_registration_enabled: bool
+
+
+class AdminEmailDeliveryLogRead(BaseModel):
+    id: int
+    email_type: str
+    recipient_hint: str
+    status: Literal["SENT", "FAILED"]
+    summary: str
+    error_code: str | None
+    created_at: datetime
+
+
+class AdminEmailStatusRead(BaseModel):
+    configured: bool
+    available: bool
+    sender_email: str | None
+    status: Literal["READY", "UNAVAILABLE", "NOT_CONFIGURED"]
+    error_code: str | None
+    last_test_status: Literal["SENT", "FAILED"] | None
+    last_test_at: datetime | None
+    delivery_logs: list[AdminEmailDeliveryLogRead]
+
+
+class AdminEmailTestRead(BaseModel):
+    status: Literal["SENT"]
+    message: str
 
 
 class NotificationCreate(BaseModel):

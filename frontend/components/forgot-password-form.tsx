@@ -91,7 +91,7 @@ export function ForgotPasswordForm() {
           <form className="auth-form" onSubmit={(event) => void submitNewPassword(event)}>
             <label htmlFor="reset-otp">One-time code</label>
             <input id="reset-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} />
-            <PasswordField id="new-password" label="New password" autoComplete="new-password" minLength={8} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordField id="new-password" label={<>New password <span className="label-hint">(at least 8 characters, including a letter and a number)</span></>} autoComplete="new-password" minLength={8} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
             <PasswordField id="confirm-new-password" label="Confirm new password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
             <button className="primary-button" disabled={busy}>{busy ? "Updating password..." : "Reset password"}</button>
             <button className="forgot-resend-button" type="button" disabled={busy} onClick={() => void sendCode()}>{busy ? "Please wait..." : "Send another code"}</button>

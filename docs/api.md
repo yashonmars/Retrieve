@@ -6,20 +6,20 @@ The Next.js app proxies `/api/*` to FastAPI. Handlers live in `backend/app/route
 
 ## Authentication
 
-- `POST /api/auth/register` creates an unverified campus account and sends a six-digit code. Returns `503` when SMTP is not configured.
-- `POST /api/auth/verify-email` accepts the email and code. Success allows sign-in.
+- `POST /api/auth/register` creates an unverified campus account and sends a six-digit code. Returns `503` when SMTP is not configured. If delivery fails after account creation, the verification screen offers a resend action; it never activates the account automatically.
+- `POST /api/auth/verify-email` accepts the email and code. Success allows sign-in and triggers a best-effort welcome email.
 - `POST /api/auth/resend-verification` sends another code. Codes last 10 minutes, allow five attempts, and can be resent after 60 seconds.
 - `POST /api/auth/login` takes portal type `CAMPUS_USER`, `STAFF`, or `ADMIN`.
 - `GET /api/auth/me` returns the signed-in profile.
 - `POST /api/auth/forgot-password` always answers in the same way when the request is well formed, so it does not reveal whether the email exists. Returns `503` without SMTP.
-- `POST /api/auth/reset-password` accepts email, code, and new password. A correct code works once. Five bad attempts lock it. A successful reset invalidates older tokens for that account.
+- `POST /api/auth/reset-password` accepts email, code, and new password. A correct code works once. Five bad attempts lock it. A successful reset invalidates older tokens and sends a best-effort password-change notice.
 - Sensitive registration, login, code, reset, and image-analysis routes have per-process account/IP request limits. Code requests also have a 60-second resend cooldown; codes expire after 10 minutes and allow five verification attempts.
 
 ## Profile and preferences
 
 - `GET /api/profile` returns the signed-in campus user's name, email, role, affiliation, active state, and email verification state. It never returns a password hash.
 - `PATCH /api/profile` updates name and campus affiliation only. Email, role, verification, and active status cannot be changed here.
-- `POST /api/profile/password` verifies the current password, hashes the new password, invalidates existing tokens, and returns a fresh token for the current browser.
+- `POST /api/profile/password` verifies the current password, hashes the new password, invalidates existing tokens, returns a fresh token for the current browser, and sends a best-effort password-change notice.
 - `GET` and `PUT /api/profile/notifications` read and update in-app and optional email notification choices. Email defaults off. Event emails contain only a generic sign-in reminder, not item details or ownership evidence.
 
 ## Reports
@@ -85,7 +85,9 @@ Both dashboards include database-derived totals, confirmed returns, active/pendi
 
 ## Admin
 
-Prefix `/api/admin`: `dashboard`, `users`, `staff`, `reports`, `matches`, `claims`, `analytics`, `activity`, `settings`.
+Prefix `/api/admin`: `dashboard`, `users`, `staff`, `reports`, `matches`, `claims`, `analytics`, `activity`, `settings`, `email/status`, and `email/test`.
+
+Both fixed Admin roles can read SMTP status and send a test only to their own verified mailbox (three times per hour). The status check tests encrypted connection and authentication. Sanitized test-email outcomes are shown in Admin settings. SMTP credentials and raw provider replies are never returned.
 
 Main Admin only: `/api/admin/admin-management` and `/api/admin/notifications`.
 
@@ -101,7 +103,7 @@ Private, for the signed-in account:
 - `PATCH /api/notifications/{id}/read`
 - `POST /api/notifications/read-all`
 
-Users can control in-app and optional email groups in profile settings. Email is best-effort and generic; SMTP failure does not interrupt recovery operations. Public notices are a separate list managed by Main Admin and read from `GET /api/notifications/active`. SMS and push are not implemented.
+Users can control in-app and optional email groups in profile settings. Optional event mail is best-effort, de-duplicated, and uses safe generic templates; SMTP failure does not interrupt recovery operations. Essential verification, reset, and password-security emails are not controlled by these preferences. Public notices are a separate list managed by Main Admin and read from `GET /api/notifications/active`. SMS and push are not implemented.
 
 Recognition: `GET /api/recognition/me` and `GET /api/recognition/badges`.
 

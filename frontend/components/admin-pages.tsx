@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AdminSettings,
+  AdminEmailStatus,
   AdminSummary,
   AdminUser,
   ApiError,
@@ -183,16 +184,47 @@ export function AdminActivity() {
 
 export function AdminSystemSettings() {
   const { data, loading, error, refresh, setError } = useAdminData<AdminSettings>("/api/admin/settings");
+  const { data: emailStatus, loading: emailLoading, error: emailError, refresh: refreshEmail } = useAdminData<AdminEmailStatus>("/api/admin/email/status");
   const { user } = useFindlyUser(["MAIN_ADMIN", "SECONDARY_ADMIN"]);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMessage, setEmailMessage] = useState("");
   async function toggleRegistration() {
     if (!data) return;
     try { await apiRequest("/api/admin/settings", { method: "PATCH", body: JSON.stringify({ campus_registration_enabled: !data.campus_registration_enabled }) }); refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update platform settings."); }
   }
+  async function sendEmailTest() {
+    setEmailBusy(true);
+    setEmailMessage("");
+    try {
+      const result = await apiRequest<{ message: string }>("/api/admin/email/test", { method: "POST" });
+      setEmailMessage(result.message);
+      refreshEmail();
+    } catch (reason) {
+      setEmailMessage(reason instanceof Error ? reason.message : "The SMTP test email could not be sent.");
+      refreshEmail();
+    } finally {
+      setEmailBusy(false);
+    }
+  }
   return <AdminShell title="System settings" description="A safe summary of active Retrieve configuration. Secret values stay in backend environment variables.">
     <ErrorNotice message={error} />
     <section className="admin-panel"><div className="reports-heading"><div><p className="eyebrow">CURRENT CONFIGURATION</p><h2>Runtime details</h2></div></div>
       {loading ? <p className="empty-state">Loading system details...</p> : data && <dl className="admin-settings-list"><div><dt>Application</dt><dd>{data.application_name}</dd></div><div><dt>Database</dt><dd>{data.database}</dd></div><div><dt>Found-item image limit</dt><dd>{data.image_upload_limit_mb} MB</dd></div><div><dt>Accepted image formats</dt><dd>{data.accepted_image_types.join(", ")}</dd></div><div><dt>Campus account registration</dt><dd>{data.campus_registration_enabled ? "Open" : "Closed"} {user?.role === "MAIN_ADMIN" && <button className="secondary-button small-button" onClick={() => void toggleRegistration()}>{data.campus_registration_enabled ? "Close sign-up" : "Open sign-up"}</button>}</dd></div></dl>}
+    </section>
+    <section className="admin-panel email-admin-panel"><div className="reports-heading"><div><p className="eyebrow">ACCOUNT EMAIL</p><h2>SMTP delivery</h2><p className="muted-copy">Status checks connect securely. A test message goes only to your own verified Admin email.</p></div></div>
+      <ErrorNotice message={emailError} />
+      {emailLoading ? <p className="empty-state">Checking email configuration...</p> : emailStatus && <>
+        <dl className="admin-settings-list">
+          <div><dt>Configuration</dt><dd>{emailStatus.configured ? "Configured" : "Not configured"}</dd></div>
+          <div><dt>Service availability</dt><dd>{emailStatus.available ? "Available" : emailStatus.status === "NOT_CONFIGURED" ? "Not configured" : `Unavailable${emailStatus.error_code ? ` (${emailStatus.error_code})` : ""}`}</dd></div>
+          <div><dt>Sender address</dt><dd>{emailStatus.sender_email ?? "Not set"}</dd></div>
+          <div><dt>Last test email</dt><dd>{emailStatus.last_test_status ?? "Not tested"}{emailStatus.last_test_at ? ` · ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(emailStatus.last_test_at))}` : ""}</dd></div>
+        </dl>
+        <button className="secondary-button small-button" disabled={emailBusy || !user?.email} onClick={() => void sendEmailTest()}>{emailBusy ? "Sending test..." : "Send test email to my verified Admin address"}</button>
+        {emailMessage && <p className="form-message" role="status">{emailMessage}</p>}
+        <div className="email-delivery-log"><h3>Recent sanitized email delivery log</h3>{emailStatus.delivery_logs.length ? <ul>{emailStatus.delivery_logs.map((entry) => <li key={entry.id}><strong>{entry.status}</strong> · {entry.email_type.replaceAll("_", " ")} · {entry.recipient_hint}{entry.error_code ? ` · ${entry.error_code}` : ""} · {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(entry.created_at))}</li>)}</ul> : <p className="muted-copy">No email delivery attempts recorded.</p>}</div>
+      </>}
     </section>
     <p className="muted-copy admin-definition">JWT keys and passwords are never shown here. The Main Admin alone can close or reopen campus sign-up.</p>
   </AdminShell>;

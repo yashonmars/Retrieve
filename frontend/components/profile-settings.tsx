@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { DashboardHeader, useFindlyUser } from "./auth";
 import { apiRequest, saveAccessToken } from "../lib/api";
+import { PasswordField } from "./password-field";
 
 type Profile = { name: string; email: string; role: string; campus_affiliation: string | null; is_active: boolean; email_verified: boolean };
 type Preferences = { in_app_matches: boolean; in_app_claims: boolean; in_app_handovers: boolean; in_app_recovery: boolean; email_matches: boolean; email_claims: boolean; email_handovers: boolean; email_recovery: boolean };
@@ -16,6 +17,7 @@ export function ProfileSettings() {
   const [affiliation, setAffiliation] = useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -37,7 +39,8 @@ export function ProfileSettings() {
 
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
-    try { const session = await apiRequest<{ access_token: string }>("/api/profile/password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) }); saveAccessToken(session.access_token); setCurrentPassword(""); setNewPassword(""); setMessage("Password updated. Other signed-in sessions have been invalidated."); }
+    if (newPassword !== confirmNewPassword) { setMessage("The new passwords do not match."); setBusy(false); return; }
+    try { const session = await apiRequest<{ access_token: string }>("/api/profile/password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) }); saveAccessToken(session.access_token); setCurrentPassword(""); setNewPassword(""); setConfirmNewPassword(""); setMessage("Password updated. Other signed-in sessions have been invalidated."); }
     catch (reason) { setMessage(reason instanceof Error ? reason.message : "Could not change password."); }
     finally { setBusy(false); }
   }
@@ -61,7 +64,8 @@ export function ProfileSettings() {
     </form>
     <h2>Change password</h2><form className="report-form-v2" onSubmit={(event) => void savePassword(event)}>
       <label>Current password<input type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
-      <label>New password<input type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><small>Use at least 8 characters.</small></label>
+      <PasswordField id="profile-new-password" label={<>New password <small>At least 8 characters, including a letter and a number.</small></>} autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+      <PasswordField id="profile-confirm-password" label="Confirm new password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} />
       <button className="secondary-button" disabled={busy}>Update password</button>
     </form>
     <h2>Notifications</h2><p>In-app messages stay enabled by default. Email updates are optional and contain no ownership evidence.</p>

@@ -17,9 +17,10 @@ limiter = importlib.import_module("backend.app.rate_limit").limiter
 
 
 @pytest.fixture(autouse=True)
-def clear_test_rate_limit_state():
-    """Keep independent test app instances from sharing the process limiter."""
+def clear_test_rate_limit_state(monkeypatch):
+    """Keep requests isolated and prohibit real outbound mail in automated tests."""
     limiter.clear()
+    monkeypatch.setenv("SMTP_ENABLED", "false")
     yield
     limiter.clear()
 
