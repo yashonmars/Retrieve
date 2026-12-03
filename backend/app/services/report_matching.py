@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
+from math import asin, cos, radians, sin, sqrt
 import re
 
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from ..schemas import MatchReportPreview, PotentialMatchRead
 ACTIVE_STATUSES = ("OPEN", "UNDER_REVIEW", "MATCHED", "CLAIM_PENDING", "CLAIMED")
 MAX_REPORTS_PER_TYPE = 250
 MIN_MATCH_SCORE = 25
-MATCHING_METHOD = "weighted_structured_text_v1"
+MATCHING_METHOD = "weighted_structured_text_gps_v2"
 WEIGHTS = {
     "item": 22,
     "category": 15,
@@ -84,6 +85,22 @@ def date_similarity(lost_date: datetime | None, found_date: datetime | None) -> 
     return 0.0
 
 
+def gps_distance_km(first: Report, second: Report) -> float | None:
+    """Return a coarse distance only when both device fixes have useful accuracy."""
+    values = (first.latitude, first.longitude, second.latitude, second.longitude)
+    if any(value is None for value in values):
+        return None
+    if first.location_source != "DEVICE" or second.location_source != "DEVICE":
+        return None
+    if (first.location_accuracy_m or 0) > 1000 or (second.location_accuracy_m or 0) > 1000:
+        return None
+    latitude1, longitude1, latitude2, longitude2 = (float(value) for value in values)
+    delta_latitude = radians(latitude2 - latitude1)
+    delta_longitude = radians(longitude2 - longitude1)
+    part = sin(delta_latitude / 2) ** 2 + cos(radians(latitude1)) * cos(radians(latitude2)) * sin(delta_longitude / 2) ** 2
+    return 6371 * 2 * asin(sqrt(min(1.0, part)))
+
+
 def _ai_value(found: Report, name: str) -> tuple[str | None, float]:
     analysis = found.ai_analysis
     if analysis is None or analysis.analysis_status != "COMPLETED":
@@ -144,6 +161,8 @@ def _pair_signals(lost: Report, found: Report) -> tuple[dict[str, float], dict[s
     visible_score = text_similarity(lost.description, visual_details)
     location_score = text_similarity(lost.location, found.location)
     time_score = date_similarity(lost.date_time, found.date_time)
+    distance = gps_distance_km(lost, found)
+    gps_score = 0.0 if distance is None or distance > 2 else 1.0 if distance <= 0.15 else 0.7 if distance <= 0.5 else 0.35
 
     signals = {
         "item": item_score,
@@ -155,6 +174,7 @@ def _pair_signals(lost: Report, found: Report) -> tuple[dict[str, float], dict[s
         "visible_details": visible_score,
         "location": location_score,
         "date": time_score,
+        "gps_distance": gps_score,
     }
     reasons: dict[str, str] = {}
     if item_score >= 0.5:
@@ -175,6 +195,8 @@ def _pair_signals(lost: Report, found: Report) -> tuple[dict[str, float], dict[s
         reasons["location"] = "Similar reported and found locations"
     if time_score > 0:
         reasons["date"] = "Reported and found within a nearby date range"
+    if gps_score >= 0.35:
+        reasons["gps_distance"] = "Device location estimates place reports in a nearby campus area"
     return signals, reasons
 
 
@@ -236,7 +258,11 @@ def find_potential_matches(db: Session, report_id: int | None = None) -> list[di
     suggestions: list[dict[str, object]] = []
     for lost, found in pairs:
         signals, reasons = _pair_signals(lost, found)
-        score = round(sum(signals[key] * weight for key, weight in WEIGHTS.items()))
+        base_score = sum(signals[key] * weight for key, weight in WEIGHTS.items())
+        distance = gps_distance_km(lost, found)
+        # GPS is a supporting signal: when both fixes are sufficiently accurate,
+        # it replaces a small portion of the text score instead of inflating 100.
+        score = round(base_score * 0.92 + signals["gps_distance"] * 8) if distance is not None else round(base_score)
         useful_signals = sum(value >= 0.45 for value in signals.values())
         if score < MIN_MATCH_SCORE or useful_signals < 2:
             continue
@@ -286,6 +312,9 @@ def persist_match_suggestions(db: Session, matches: list[dict[str, object]], rep
         if review is None:
             review = MatchReview(lost_report_id=lost_id, found_report_id=found_id, status="POTENTIAL")
             db.add(review)
+        elif review.status != "POTENTIAL":
+            # Refresh suggestions without rewriting a Staff decision.
+            continue
         review.match_score = int(data["match_score"])
         review.match_level = str(data["match_level"])
         review.reasons = list(data["reasons"])

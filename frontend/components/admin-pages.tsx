@@ -152,14 +152,14 @@ export function AdminClaims() {
 }
 
 type MonthCounts = { month: string; lost: number; found: number; returned: number };
-type AnalyticsData = { totals: Record<string, number>; recovery_rate: number; average_resolution_days: number | null; reports_by_month: MonthCounts[]; reports_by_category: { category: string; count: number }[]; claims_by_status: { status: string; count: number }[]; matches_by_status: { status: string; count: number }[]; handovers_by_status: { status: string; count: number }[] };
+type AnalyticsData = { totals: Record<string, number>; recovery_rate: number; average_resolution_days: number | null; reports_by_month: MonthCounts[]; reports_by_category: { category: string; count: number }[]; category_recovery: { category: string; found: number; returned: number; recovery_rate: number }[]; claims_by_status: { status: string; count: number }[]; matches_by_status: { status: string; count: number }[]; handovers_by_status: { status: string; count: number }[] };
 
 export function AdminAnalytics() {
   const { data, loading, error } = useAdminData<AnalyticsData>("/api/analytics/admin");
   const maxCount = useMemo(() => Math.max(1, ...(data?.reports_by_month.map((month) => Math.max(month.lost, month.found, month.returned)) ?? [1])), [data]);
-  return <AdminShell title="Sustainability & recovery" description="Review live platform totals, collection outcomes, and report trends.">
+  return <AdminShell title="Sustainability & recovery" description="Review live platform totals, collection outcomes, and report trends from Retrieve records.">
     <ErrorNotice message={error} />
-    {data && <section className="admin-stats-grid" aria-label="Platform metrics">{[["Campus users", data.totals.users], ["Office Staff", data.totals.staff], ["Lost reports", data.totals.lost_reports], ["Found reports", data.totals.found_reports], ["Active reports", data.totals.active_reports], ["Potential matches", data.totals.potential_matches], ["Pending claims", data.totals.claims_pending], ["Successful returns", data.totals.returned_items]].map(([label, value]) => <article className="admin-stat-card" key={label}><span>{label}</span><strong>{value}</strong></article>)}</section>}
+    {data && <section className="admin-stats-grid" aria-label="Platform metrics">{[["Campus users", data.totals.users], ["Office Staff", data.totals.staff], ["Lost reports", data.totals.lost_reports], ["Found reports", data.totals.found_reports], ["Active reports", data.totals.active_reports], ["Potential matches", data.totals.potential_matches], ["Pending claims", data.totals.claims_pending], ["Pending recoveries", data.totals.pending_recoveries], ["Successful returns", data.totals.returned_items]].map(([label, value]) => <article className="admin-stat-card" key={label}><span>{label}</span><strong>{value}</strong></article>)}</section>}
     {data && <p className="muted-copy admin-definition">Recovery rate: <strong>{data.recovery_rate}%</strong>. {data.average_resolution_days === null ? "Average resolution time will appear after completed returns." : `Average time from Found report to confirmed return: ${data.average_resolution_days} days.`}</p>}
     <section className="admin-panel"><div className="reports-heading"><div><p className="eyebrow">MONTHLY REPORTS</p><h2>Lost, found, and returned items</h2></div></div>
       {loading ? <p className="empty-state">Loading monthly activity...</p> : !data?.reports_by_month.length ? <p className="empty-state">Monthly charts will appear when reports are added.</p> : <div className="admin-chart" role="img" aria-label="Monthly lost, found and returned item counts">{data.reports_by_month.map((month) => <div className="admin-chart-month" key={month.month}>
@@ -167,6 +167,7 @@ export function AdminAnalytics() {
       </div>)}</div>}
       <div className="chart-legend"><span><i className="chart-lost" /> Lost</span><span><i className="chart-found" /> Found</span><span><i className="chart-returned" /> Returned</span></div>
     </section>
+    <section className="admin-panel"><h2>Recovery by category</h2>{loading ? <p className="empty-state">Loading category outcomes…</p> : !data?.category_recovery.length ? <p className="empty-state">Category recovery appears when Found reports are added.</p> : <div className="analytics-breakdown">{data.category_recovery.map((item) => <p key={item.category}><span>{item.category} · {item.returned} of {item.found} returned ({item.recovery_rate}%)</span><strong>{item.found}</strong></p>)}</div>}</section>
     <p className="muted-copy admin-definition">Recovery rate is returned Found reports divided by all Found reports. It is a simple tracking measure, not a claim that every unreturned item is unrecovered.</p>
   </AdminShell>;
 }

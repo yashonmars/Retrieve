@@ -2,7 +2,11 @@
 
 Retrieve is the Bennett University lost-and-found portal. Campus members report items they lost or found. Lost & Found Office Staff review possible matches, ownership claims, and in-person handovers. Two fixed Admin accounts manage the platform.
 
+Project team: **Retrievers**.
+
 The browser never decides who owns an item. Match scores and optional vision suggestions are hints. Staff confirm identity before a return is recorded.
+
+Campus members have account settings, secure password changes, notification choices, protected report editing, optional GPS assistance, and a privacy-preserving live discovery view. Email-event notices are optional and generic. The public `/archive` continues to show the sample landing-page collection.
 
 ## Layout
 
@@ -26,7 +30,7 @@ Generated files stay out of the tree: `backend/.venv/`, `frontend/node_modules/`
 - Optional: [Ollama](https://ollama.com) with `qwen2.5vl:3b` for Found-item photo suggestions
 - Optional: SMTP, if signup verification and password reset must send real email
 
-Python dependencies are listed in `backend/requirements.txt`. The root `requirements.txt` includes that file so `pip install -r requirements.txt` from the repository root works. Frontend dependencies are in `frontend/package.json`.
+Runtime Python dependencies are in `backend/requirements.txt`; development tools are in `backend/requirements-dev.txt`. The root `requirements.txt` is a convenience entry point for a development install. The production Docker image installs runtime dependencies only. Frontend dependencies are in `frontend/package.json` and locked in `frontend/bun.lock`.
 
 ## Setup
 
@@ -34,7 +38,7 @@ From the repository root:
 
 ```powershell
 python -m venv backend/.venv
-backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
+backend/.venv/Scripts/python -m pip install -r backend/requirements-dev.txt
 copy backend\.env.example backend\.env
 backend/.venv/Scripts/python -m backend.app.admin_bootstrap
 backend/.venv/Scripts/python -m uvicorn backend.main:app --reload --env-file backend/.env
@@ -85,10 +89,15 @@ bun x tsc --noEmit
 ## Docs
 
 - [Setup](docs/setup.md)
+- [Documentation index](docs/README.md)
 - [Architecture](docs/architecture.md)
 - [Workflows](docs/workflows.md)
 - [HTTP API](docs/api.md)
+- [Deployment](docs/deployment.md)
+- [Verification results](docs/verification.md)
+- [Limitations](docs/limitations.md)
+- [Sustainability metrics](docs/sustainability.md)
 
 FastAPI role checks are the authorization boundary. Page guards in the browser only choose where to send someone.
 
-The Next.js frontend may be hosted on Vercel, but login, signup, and other live features also need a separately hosted FastAPI backend. Set Vercel's server-side `FINDLY_BACKEND_URL` to that backend's public HTTPS base URL. On the backend, set a long `JWT_SECRET_KEY`, `APP_ENV=production`, `FRONTEND_ORIGIN` to the frontend's exact origin, and persistent database and upload paths. Configure SMTP if signup verification is enabled. To temporarily allow signup without email codes, set `SKIP_SIGNUP_OTP=true` on the backend and set it back to `false` when email verification is ready.
+The Next.js frontend may be hosted on Vercel, but login, signup, and other live features also need a separately hosted FastAPI backend. Set Vercel's server-side `FINDLY_BACKEND_URL` to that backend's public HTTPS base URL. On the backend, set a long `JWT_SECRET_KEY`, `APP_ENV=production`, `FRONTEND_ORIGIN` to the frontend's exact origin, and persistent database and upload paths. Production signup requires SMTP email verification; the development-only `SKIP_SIGNUP_OTP` switch is ignored in production. See [deployment guide](docs/deployment.md).

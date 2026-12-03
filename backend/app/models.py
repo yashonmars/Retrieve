@@ -47,6 +47,23 @@ class User(Base):
     reports: Mapped[list["Report"]] = relationship(back_populates="reporter")
 
 
+class NotificationPreference(Base):
+    """Per-account notification choices; email is off until the user enables it."""
+
+    __tablename__ = "notification_preferences"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    in_app_matches: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    in_app_claims: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    in_app_handovers: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    in_app_recovery: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    email_matches: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    email_claims: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    email_handovers: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    email_recovery: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=current_time, onupdate=current_time)
+
+
 Index("uq_users_main_admin", User.role, unique=True, sqlite_where=User.role == "MAIN_ADMIN")
 Index("uq_users_secondary_admin", User.role, unique=True, sqlite_where=User.role == "SECONDARY_ADMIN")
 
@@ -97,6 +114,11 @@ class Report(Base):
     color: Mapped[str | None] = mapped_column(String(80), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     location: Mapped[str] = mapped_column(String(180), nullable=False)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    location_accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    location_source: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    campus_landmark: Mapped[str | None] = mapped_column(String(100), nullable=True)
     date_time: Mapped[datetime | None] = mapped_column("item_date", DateTime(timezone=True), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     status: Mapped[str] = mapped_column(String(30), default="OPEN", nullable=False)
@@ -270,6 +292,7 @@ class UserNotification(Base):
     related_report_id: Mapped[int | None] = mapped_column(ForeignKey("reports.id"), nullable=True)
     related_claim_id: Mapped[int | None] = mapped_column(ForeignKey("ownership_claims.id"), nullable=True)
     related_handover_id: Mapped[int | None] = mapped_column(ForeignKey("item_handovers.id"), nullable=True)
+    is_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=current_time, index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

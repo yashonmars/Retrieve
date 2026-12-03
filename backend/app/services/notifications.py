@@ -1,8 +1,45 @@
-"""Create private in-app notifications for the people involved in an event."""
+"""Respect account notification preferences and send optional safe email notices."""
 
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+import logging
+
+from sqlalchemy import event, select
+from sqlalchemy.orm import Session as ORMSession
 from sqlalchemy.orm import Session
 
-from ..models import UserNotification
+from ..models import NotificationPreference, User, UserNotification, current_time
+from .email import get_smtp_settings, send_notification_email
+
+logger = logging.getLogger(__name__)
+_email_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="retrieve-notice")
+
+
+def _preference_group(notification_type: str) -> str:
+    if notification_type == "POSSIBLE_MATCH":
+        return "matches"
+    if notification_type.startswith("CLAIM_") or notification_type == "REPORT_STATUS_UPDATED":
+        return "claims"
+    if notification_type.startswith("HANDOVER_"):
+        return "handovers"
+    if notification_type in {"ITEM_RETURNED", "RECOGNITION_AWARDED"}:
+        return "recovery"
+    return "claims"
+
+
+def _deliver_generic_email(recipient: str) -> None:
+    try:
+        send_notification_email(get_smtp_settings(), recipient)
+    except Exception:
+        # Mail is optional and must never break a report, claim, or handover action.
+        logger.info("Optional Retrieve notification email could not be sent.")
+
+
+@event.listens_for(ORMSession, "after_commit")
+def _dispatch_notification_emails(session: ORMSession) -> None:
+    recipients = session.info.pop("retrieve_notification_emails", [])
+    for recipient in recipients:
+        _email_executor.submit(_deliver_generic_email, recipient)
 
 
 def notify_user(
@@ -18,8 +55,19 @@ def notify_user(
 ) -> None:
     if user_id is None:
         return
-    db.add(
-        UserNotification(
+    group = _preference_group(notification_type)
+    preferences = db.get(NotificationPreference, user_id)
+    cutoff = current_time() - timedelta(minutes=10)
+    duplicate = db.scalar(select(UserNotification.id).where(
+        UserNotification.user_id == user_id,
+        UserNotification.notification_type == notification_type,
+        UserNotification.related_report_id == report_id,
+        UserNotification.related_claim_id == claim_id,
+        UserNotification.related_handover_id == handover_id,
+        UserNotification.created_at >= cutoff,
+    ).limit(1))
+    if duplicate is None:
+        db.add(UserNotification(
             user_id=user_id,
             title=title,
             message=message,
@@ -27,5 +75,11 @@ def notify_user(
             related_report_id=report_id,
             related_claim_id=claim_id,
             related_handover_id=handover_id,
-        )
-    )
+            is_hidden=preferences is not None and not getattr(preferences, f"in_app_{group}", True),
+        ))
+    if duplicate is None and preferences is not None and getattr(preferences, f"email_{group}", False):
+        recipient = db.scalar(select(User.email).where(User.id == user_id))
+        if recipient:
+            session_queue = db.info.setdefault("retrieve_notification_emails", [])
+            if recipient not in session_queue:
+                session_queue.append(recipient)

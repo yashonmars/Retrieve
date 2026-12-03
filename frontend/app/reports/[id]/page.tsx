@@ -136,6 +136,7 @@ export default function ReportDetailsPage() {
       <DashboardHeader user={user} />
       <div className="dashboard-actions back-actions"><Link className="text-link" href={dashboardPath}>← Back to dashboard</Link></div>
       {checkingUser || loadingReport ? <p className="empty-state">Loading report…</p> : authError ? <p className="notice error-notice" role="alert">{authError}</p> : message && !report ? <p className="notice error-notice" role="alert">{message}</p> : report && <article className="detail-card">
+        {report.can_edit && <div className="dashboard-actions"><Link className="secondary-button" href={`/reports/${report.id}/edit`}>Edit report</Link></div>}
         <div className="report-card-top"><span className={`type-label type-${report.type.toLowerCase()}`}>{report.type}</span><StatusBadge status={report.status} /></div>
         <h1>{report.item_name}</h1>
         <p className="detail-description">{report.description || "No description provided."}</p>

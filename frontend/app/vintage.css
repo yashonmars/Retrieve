@@ -542,3 +542,28 @@ h1, h2, h3, .welcome-card h1, .dashboard-intro h1, .admin-page-heading h1 { font
   .vintage-auth-page { width: min(100% - 30px, 520px); }
   .vintage-auth-card { margin: 27px auto; padding: 27px 21px; }
 }
+.live-discovery-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; border-block:1px solid #bca68d; padding:18px 0; }
+.live-discovery-controls label { display:grid; gap:5px; color:#806b5a; font:10px var(--font-label); }
+.live-discovery-controls input,.live-discovery-controls select { min-height:40px; border:1px solid #cbb49b; background:#fff9f0; padding:0 10px; color:#352820; font:12px var(--font-sans); }
+.live-discovery-controls button { align-self:end; }
+.live-discovery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; padding-bottom:24px; }
+.live-discovery-card { min-height:170px; border:1px solid #cbb49b; padding:17px; background:#fff9f080; }
+.live-discovery-card h2 { margin:12px 0 6px; color:#352820; font:24px/1.15 var(--font-editorial); }
+.live-discovery-card p { margin:5px 0; color:#806b5a; font-size:12px; }
+.live-discovery-card .archive-text-link { display:inline-block; margin-top:9px; }
+.live-discovery-pagination { display:flex; justify-content:space-between; padding:8px 0 36px; }
+.location-helper { display:grid; grid-template-columns:minmax(200px,1fr) auto auto; align-items:end; gap:10px; }
+.location-helper label { display:grid; gap:6px; }
+.location-helper select { min-height:44px; }
+.location-helper small { grid-column:1/-1; color:#806b5a; }
+.profile-settings { max-width:760px; margin:30px auto; }
+.edit-image-fields { display:grid; gap:12px; }
+.edit-image-fields > label:first-child { display:grid; gap:7px; }
+.edit-image-fields .checkbox-label { display:flex; align-items:center; gap:8px; }
+.profile-settings h2 { margin:28px 0 10px; }
+.profile-account-state { border:1px solid #d4c2ae; padding:10px 12px; background:#fff9f080; }
+.notification-preference-list { display:grid; gap:8px; margin-top:14px; }
+.notification-preference-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:16px; border-bottom:1px solid #d4c2ae; padding:10px 0; }
+.notification-preference-row label { display:flex; align-items:center; gap:6px; }
+@media (max-width:760px) { .live-discovery-controls,.live-discovery-grid { grid-template-columns:1fr 1fr; } .location-helper { grid-template-columns:1fr; } .notification-preference-row { grid-template-columns:1fr auto auto; gap:8px; } }
+@media (max-width:480px) { .live-discovery-controls,.live-discovery-grid { grid-template-columns:1fr; } }

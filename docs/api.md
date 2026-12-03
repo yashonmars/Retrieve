@@ -13,6 +13,14 @@ The Next.js app proxies `/api/*` to FastAPI. Handlers live in `backend/app/route
 - `GET /api/auth/me` returns the signed-in profile.
 - `POST /api/auth/forgot-password` always answers in the same way when the request is well formed, so it does not reveal whether the email exists. Returns `503` without SMTP.
 - `POST /api/auth/reset-password` accepts email, code, and new password. A correct code works once. Five bad attempts lock it. A successful reset invalidates older tokens for that account.
+- Sensitive registration, login, code, reset, and image-analysis routes have per-process account/IP request limits. Code requests also have a 60-second resend cooldown; codes expire after 10 minutes and allow five verification attempts.
+
+## Profile and preferences
+
+- `GET /api/profile` returns the signed-in campus user's name, email, role, affiliation, active state, and email verification state. It never returns a password hash.
+- `PATCH /api/profile` updates name and campus affiliation only. Email, role, verification, and active status cannot be changed here.
+- `POST /api/profile/password` verifies the current password, hashes the new password, invalidates existing tokens, and returns a fresh token for the current browser.
+- `GET` and `PUT /api/profile/notifications` read and update in-app and optional email notification choices. Email defaults off. Event emails contain only a generic sign-in reminder, not item details or ownership evidence.
 
 ## Reports
 
@@ -21,6 +29,17 @@ The Next.js app proxies `/api/*` to FastAPI. Handlers live in `backend/app/route
 - `GET /api/reports/my` lists the caller's reports. Optional `type` is `LOST` or `FOUND`.
 - `GET /api/reports/{id}` returns a report to its owner, Staff, or Admin. Another campus member receives `404`.
 - `GET /api/reports/{id}/image` returns the stored Found photo under the same rule. Missing token is `401`.
+- `PATCH /api/reports/{id}` edits the signed-in owner's Lost report using JSON.
+- `PATCH /api/reports/{id}/found` edits the signed-in owner's Found report using multipart form data; a replacement image is validated and its old saved AI analysis is cleared.
+- Editing returns `409` after a claim or handover exists, or when a report is returned or closed. Match-relevant edits refresh unreviewed suggestions while preserving Staff match decisions.
+- `GET /api/reports/duplicates/check?type=LOST&item_name=...` returns safe hints for similar active reports. It does not block a new report.
+- Report create/edit accepts optional paired latitude/longitude, accuracy, source, and campus landmark. Device coordinates are never included in live discovery results.
+
+## Live campus discovery
+
+- `GET /api/archive/reports` requires a campus login and supports `q`, `type`, `category`, general `location`, `date_from`, `date_to`, `page`, and `page_size` (up to 50).
+- `GET /api/archive/reports/{id}` returns the same privacy-safe details for one active report.
+- Discovery does not return reporter names, photos, exact free-text locations, detailed descriptions, brands/models, or coordinates. Users can submit a claim for an active Found report; private claim details go to Staff for review.
 
 `POST /api/ai/analyze-found-item` accepts multipart field `image` and returns suggestions, confidence, and a short-lived `analysis_token`. On create, the form may send that token as `ai_analysis_token` with the same image. FastAPI checks that the token belongs to the signed-in Finder and the same image, then stores the model output apart from the submitted fields. A bad token does not block a manual report.
 
@@ -35,7 +54,7 @@ Statuses: `OPEN`, `UNDER_REVIEW`, `MATCHED`, `CLAIM_PENDING`, `CLAIMED`, `RETURN
 - `GET /api/staff/matches` and `GET /api/admin/matches` list saved suggestions for operators.
 - `PATCH /api/staff/matches/{lost_id}/{found_id}` and the Admin twin accept `{"status":"REVIEWED"}` or `{"status":"DISMISSED"}` and an optional `review_note` of up to 300 characters. Legacy `CONFIRMED` is accepted as a review alias.
 
-Each suggestion includes `match_score` (0–100), `match_level`, `reasons`, `matching_method`, `status`, and short previews. The method name is `weighted_structured_text_v1`. Reviewing a pair does not change report status.
+Each suggestion includes `match_score` (0–100), `match_level`, `reasons`, `matching_method`, `status`, and short previews. The method is `weighted_structured_text_gps_v2`; it uses existing text signals and adds a bounded proximity cue only when both GPS fixes have accuracy at most 1 km. It never returns coordinates and does not prove ownership. Reviewing a pair does not change report status.
 
 ## Claims
 
@@ -62,6 +81,7 @@ Scheduled collection:
 `POST /api/staff/items/handover` remains for an immediate identity-checked handover. It needs `report_id`, `claim_id`, `recipient_name`, and `recipient_identity_checked: true`. The recipient name must match the claimant account.
 
 Staff analytics: `GET /api/analytics/staff`.
+Both dashboards include database-derived totals, confirmed returns, active/pending recoveries, recovery rate, recovered-by-category, and monthly report/return trends. A returned item is counted once using its confirmed handover.
 
 ## Admin
 
@@ -70,6 +90,7 @@ Prefix `/api/admin`: `dashboard`, `users`, `staff`, `reports`, `matches`, `claim
 Main Admin only: `/api/admin/admin-management` and `/api/admin/notifications`.
 
 Admin analytics also live at `GET /api/analytics/admin`.
+`GET /api/ai/status` is available to Staff/Admin to check whether Ollama is reachable and the configured model is installed. It does not reveal the service URL. Vision remains optional.
 
 ## Notifications and recognition
 
@@ -80,7 +101,7 @@ Private, for the signed-in account:
 - `PATCH /api/notifications/{id}/read`
 - `POST /api/notifications/read-all`
 
-Public notices: `GET /api/notifications/active`.
+Users can control in-app and optional email groups in profile settings. Email is best-effort and generic; SMTP failure does not interrupt recovery operations. Public notices are a separate list managed by Main Admin and read from `GET /api/notifications/active`. SMS and push are not implemented.
 
 Recognition: `GET /api/recognition/me` and `GET /api/recognition/badges`.
 

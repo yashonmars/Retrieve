@@ -32,11 +32,11 @@ This is one modular API plus one web app. There is no separate worker, queue, or
 | `backend/app/schemas.py`, `schemas_ai.py` | Request and response models. |
 | `backend/app/auth.py` | Passwords, JWT, role dependencies. |
 | `backend/app/database.py` | Engine, startup schema, lightweight migrations. |
-| `backend/app/routes/` | One module per area: auth, reports, matches, claims, staff, admin, ai, notifications, recognition, analytics. |
+| `backend/app/routes/` | One module per area: auth, profile, archive, reports, matches, claims, staff, admin, ai, notifications, recognition, analytics. |
 | `backend/app/services/` | Work that is not HTTP: matching, vision, email, audit, claim checks, notifications. |
 | `backend/tests/` | API tests against a temporary SQLite database. |
 
-`/archive` is a designed preview of sample items. It does not list live reports.
+`/archive` is a designed preview of sample items. Authenticated live discovery is at `/campus/discover` and uses a separate privacy-safe API response.
 
 ## Roles
 
@@ -62,7 +62,8 @@ Important tables:
 | Table | Holds |
 | --- | --- |
 | `users` | Account, password hash, role, affiliation, active flag. |
-| `reports` | Lost or Found report. The type column in SQLite is `report_type`. The date column is `item_date`. The API calls them `type` and `date_time`. |
+| `reports` | Lost or Found report, optional latitude/longitude/accuracy, manual or device source, and general campus landmark. The SQLite type/date columns are `report_type` and `item_date`. |
+| `notification_preferences` | Per-user in-app and optional email categories; email choices start disabled. |
 | `report_ai_analyses` | Saved vision output, separate from the fields the person submitted. |
 | `match_reviews` | A suggested Lost/Found pair, score, reasons, and Staff/Admin review. |
 | `ownership_claims` | A claim on a Found report, private details, reviewer checks, evidence request. |
@@ -72,6 +73,21 @@ Important tables:
 | `user_recognitions` | Finder badge after a confirmed return. |
 | `platform_settings` | Non-secret switches such as whether campus registration is open. |
 | `activity_logs` | Short audit lines. No bearer tokens. |
+
+## Main relationships
+
+```mermaid
+erDiagram
+    USERS ||--o{ REPORTS : submits
+    USERS ||--o| NOTIFICATION_PREFERENCES : configures
+    USERS ||--o{ USER_NOTIFICATIONS : receives
+    REPORTS ||--o| REPORT_AI_ANALYSES : suggests
+    REPORTS ||--o{ MATCH_REVIEWS : participates
+    REPORTS ||--o{ OWNERSHIP_CLAIMS : receives
+    OWNERSHIP_CLAIMS ||--o| ITEM_HANDOVERS : schedules
+    USERS ||--o{ OWNERSHIP_CLAIMS : claims
+    USERS ||--o{ ACTIVITY_LOGS : performs
+```
 
 Report statuses are `OPEN`, `UNDER_REVIEW`, `MATCHED`, `CLAIM_PENDING`, `CLAIMED`, `RETURNED`, and `CLOSED`. New reports start at `OPEN`. Only a confirmed handover marks the Found report `RETURNED`.
 

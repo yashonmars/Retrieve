@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FoundImagePicker } from "./found-image-picker";
 import { FoundAISuggestions } from "./found-ai-suggestions";
@@ -21,6 +22,7 @@ type ReportFormValues = FormWithAIFields & {
 };
 
 type AIFieldState = "applied" | "edited" | "kept";
+type DuplicateHint = { id: number; item_name: string; category: string | null; color: string | null; campus_area: string; score: number };
 
 const emptyForm: ReportFormValues = {
   item_name: "", category: "", brand: "", model: "", color: "", description: "",
@@ -30,6 +32,9 @@ const emptyForm: ReportFormValues = {
 export function ReportForm({ type }: { type: ReportType }) {
   const router = useRouter();
   const [form, setForm] = useState(emptyForm);
+  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
+  const [locationMessage, setLocationMessage] = useState("");
+  const [campusLandmark, setCampusLandmark] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [foundImage, setFoundImage] = useState<File | null>(null);
@@ -40,6 +45,8 @@ export function ReportForm({ type }: { type: ReportType }) {
   const [fieldStates, setFieldStates] = useState<Partial<Record<AutoFillField, AIFieldState>>>({});
   const [analysisError, setAnalysisError] = useState("");
   const [analysisConfirmation, setAnalysisConfirmation] = useState("");
+  const [duplicateHints, setDuplicateHints] = useState<DuplicateHint[]>([]);
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const appliedAIValues = useRef<Partial<Record<AutoFillField, string>>>({});
   const imageVersion = useRef(0);
   const isLost = type === "LOST";
@@ -57,6 +64,19 @@ export function ReportForm({ type }: { type: ReportType }) {
     setFieldStates({});
     setForm((current) => clearUnmodifiedAISuggestions(current, previousAppliedValues));
     appliedAIValues.current = {};
+  }
+
+  function useCurrentLocation() {
+    setLocationMessage("");
+    if (!navigator.geolocation) { setLocationMessage("This browser does not support location. Enter the campus area manually."); return; }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
+        setLocationMessage(`Device location added (approx. ±${Math.round(position.coords.accuracy)} m). Please check the campus area manually.`);
+      },
+      () => { setLocationMessage("Location permission was unavailable. You can still submit using the location field above."); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
   }
 
   async function analyzeImage() {
@@ -134,9 +154,14 @@ export function ReportForm({ type }: { type: ReportType }) {
         description: form.description || "",
         location: form.location,
         date_time: form.date_time ? new Date(form.date_time).toISOString() : "",
+        latitude: coordinates ? String(coordinates.latitude) : "",
+        longitude: coordinates ? String(coordinates.longitude) : "",
+        location_accuracy_m: coordinates ? String(coordinates.accuracy) : "",
+        location_source: coordinates ? "DEVICE" : "MANUAL",
+        campus_landmark: campusLandmark,
       };
       const body = isLost
-        ? JSON.stringify({ ...fields, date_time: form.date_time ? new Date(form.date_time).toISOString() : null, image_url: form.image_url || null })
+        ? JSON.stringify({ ...fields, latitude: coordinates?.latitude ?? null, longitude: coordinates?.longitude ?? null, location_accuracy_m: coordinates?.accuracy ?? null, location_source: coordinates ? "DEVICE" : "MANUAL", campus_landmark: campusLandmark || null, date_time: form.date_time ? new Date(form.date_time).toISOString() : null, image_url: form.image_url || null })
         : (() => {
             const multipart = new FormData();
             Object.entries(fields).forEach(([key, value]) => {
@@ -157,6 +182,16 @@ export function ReportForm({ type }: { type: ReportType }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function checkDuplicates() {
+    if (form.item_name.trim().length < 2) { setMessage("Enter an item name before checking for similar reports."); return; }
+    setCheckingDuplicates(true); setDuplicateHints([]);
+    const params = new URLSearchParams({ type, item_name: form.item_name.trim() });
+    if (form.category.trim()) params.set("category", form.category.trim());
+    try { const result = await apiRequest<{ matches: DuplicateHint[] }>(`/api/reports/duplicates/check?${params.toString()}`); setDuplicateHints(result.matches); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not check similar reports."); }
+    finally { setCheckingDuplicates(false); }
   }
 
   function update(field: keyof ReportFormValues, value: string) {
@@ -192,10 +227,18 @@ export function ReportForm({ type }: { type: ReportType }) {
       <p className="muted-copy">Share clear details so the Lost &amp; Found Office can help.</p>
       <form className="report-form-v2" onSubmit={(event) => void saveReport(event)}>
         <label>Item name<input required minLength={2} maxLength={120} value={form.item_name} onChange={(event) => update("item_name", event.target.value)} placeholder="For example, blue water bottle" />{!isLost && fieldHint("item_name")}</label>
+        <button className="text-link duplicate-check-button" type="button" disabled={busy || checkingDuplicates || form.item_name.trim().length < 2} onClick={() => void checkDuplicates()}>{checkingDuplicates ? "Checking similar reports…" : "Check for similar reports"}</button>
+        {duplicateHints.length > 0 && <aside className="duplicate-warning" aria-live="polite"><strong>Similar active reports found — please review before submitting.</strong><ul>{duplicateHints.map((hint) => <li key={hint.id}><Link href={`/campus/discover/${hint.id}`}>{hint.item_name}</Link> · {hint.category || "Uncategorized"} · {hint.campus_area}</li>)}</ul></aside>}
         <div className="form-two-columns"><label>Category<input maxLength={80} value={form.category} onChange={(event) => update("category", event.target.value)} placeholder="Electronics, books…" />{!isLost && fieldHint("category")}</label><label>Brand<input maxLength={120} value={form.brand} onChange={(event) => update("brand", event.target.value)} placeholder="If known" />{!isLost && fieldHint("brand")}</label></div>
         {!isLost && <label>Model <span className="label-hint">(optional)</span><input maxLength={120} value={form.model} onChange={(event) => update("model", event.target.value)} placeholder="If known" />{fieldHint("model")}</label>}
         <div className="form-two-columns"><label>Color<input maxLength={80} value={form.color} onChange={(event) => update("color", event.target.value)} placeholder="If known" />{!isLost && fieldHint("color")}</label><label>Date and time {isLost ? "lost" : "found"}<input type="datetime-local" value={form.date_time} onChange={(event) => update("date_time", event.target.value)} /></label></div>
         <label>Location {isLost ? "lost" : "found"}<input required minLength={2} maxLength={180} value={form.location} onChange={(event) => update("location", event.target.value)} placeholder="Building, floor, or campus landmark" /></label>
+        <div className="location-helper">
+          <label>Campus landmark <span className="label-hint">(optional)</span><select value={campusLandmark} onChange={(event) => setCampusLandmark(event.target.value)}><option value="">Select a general campus area</option>{["Academic Block", "Library", "Hostel", "Cafeteria", "Sports Complex", "Auditorium", "Parking Area", "Other campus area"].map((place) => <option key={place}>{place}</option>)}</select></label>
+          <button type="button" className="secondary-button" onClick={useCurrentLocation}>Use current location</button>
+          {coordinates && <button type="button" className="text-link" onClick={() => { setCoordinates(null); setLocationMessage("Device coordinates removed. Your typed location is unchanged."); }}>Remove coordinates</button>}
+          {locationMessage && <small role="status">{locationMessage} GPS is supporting information, not proof of where an item was found.</small>}
+        </div>
         <label>Description <span className="label-hint">(optional)</span><textarea rows={4} maxLength={2000} value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="Any details that could help identify the item" />{!isLost && fieldHint("description")}</label>
         {isLost
           ? <label>Image URL <span className="label-hint">(optional)</span><input type="url" maxLength={2048} value={form.image_url} onChange={(event) => update("image_url", event.target.value)} placeholder="https://example.com/item-photo.jpg" /><small>Lost-item photo upload can be added in a later step.</small></label>

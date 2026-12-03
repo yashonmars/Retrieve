@@ -42,7 +42,10 @@ def submit_claim(
     report = db.get(Report, payload.report_id)
     if report is None or report.type != "FOUND":
         raise HTTPException(status_code=404, detail="Found report not found.")
-    if not can_view_report(report, user, db):
+    # Active Found reports are claimable through the safe campus discovery view;
+    # private clues and photo access remain restricted by their own APIs.
+    discoverable = report.status in ("OPEN", "UNDER_REVIEW", "MATCHED")
+    if not can_view_report(report, user, db) and not discoverable:
         raise HTTPException(status_code=404, detail="Found report not found.")
     if report.status in ("RETURNED", "CLOSED"):
         raise HTTPException(status_code=409, detail="This Found item is no longer accepting ownership claims.")

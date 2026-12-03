@@ -196,6 +196,8 @@ def migrate_report_status(database_engine) -> None:
             "color VARCHAR(80), "
             "description TEXT, "
             "location VARCHAR(180) NOT NULL, "
+            "latitude FLOAT, longitude FLOAT, location_accuracy_m FLOAT, "
+            "location_source VARCHAR(10), campus_landmark VARCHAR(100), "
             "item_date DATETIME, "
             "image_url VARCHAR(2048), "
             "status VARCHAR(30) NOT NULL, "
@@ -208,8 +210,8 @@ def migrate_report_status(database_engine) -> None:
             ")"
         )
         cursor.execute(
-            "INSERT INTO reports_new (id, report_type, item_name, category, brand, model, color, description, location, item_date, image_url, status, user_id, created_at, updated_at) "
-            "SELECT id, report_type, item_name, category, brand, model, color, description, location, item_date, image_url, status, user_id, created_at, updated_at FROM reports"
+            "INSERT INTO reports_new (id, report_type, item_name, category, brand, model, color, description, location, latitude, longitude, location_accuracy_m, location_source, campus_landmark, item_date, image_url, status, user_id, created_at, updated_at) "
+            "SELECT id, report_type, item_name, category, brand, model, color, description, location, latitude, longitude, location_accuracy_m, location_source, campus_landmark, item_date, image_url, status, user_id, created_at, updated_at FROM reports"
         )
         cursor.execute("DROP TABLE reports")
         cursor.execute("ALTER TABLE reports_new RENAME TO reports")
@@ -249,6 +251,17 @@ def migrate_match_reviews(database_engine) -> None:
         if "review_note" not in columns:
             connection.execute(text("ALTER TABLE match_reviews ADD COLUMN review_note TEXT"))
         connection.execute(text("UPDATE match_reviews SET created_at = COALESCE(created_at, updated_at, CURRENT_TIMESTAMP)"))
+
+
+def migrate_user_notifications(database_engine) -> None:
+    """Add the hidden delivery marker used when a user disables an in-app category."""
+    inspector = inspect(database_engine)
+    if "user_notifications" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("user_notifications")}
+    if "is_hidden" not in columns:
+        with database_engine.begin() as connection:
+            connection.execute(text("ALTER TABLE user_notifications ADD COLUMN is_hidden BOOLEAN NOT NULL DEFAULT 0"))
 
 
 def migrate_ownership_verification(database_engine) -> None:
@@ -316,6 +329,12 @@ def initialize_database(database_engine=engine) -> None:
                 connection.execute(text("ALTER TABLE reports ADD COLUMN image_url VARCHAR(2048)"))
             if "updated_at" not in report_columns:
                 connection.execute(text("ALTER TABLE reports ADD COLUMN updated_at DATETIME"))
+            for name, definition in {
+                "latitude": "FLOAT", "longitude": "FLOAT", "location_accuracy_m": "FLOAT",
+                "location_source": "VARCHAR(10)", "campus_landmark": "VARCHAR(100)",
+            }.items():
+                if name not in report_columns:
+                    connection.execute(text(f"ALTER TABLE reports ADD COLUMN {name} {definition}"))
 
             # Convert the earlier lowercase values to the current API values.
             connection.execute(text("UPDATE reports SET report_type = UPPER(report_type)"))
@@ -336,6 +355,7 @@ def initialize_database(database_engine=engine) -> None:
     migrate_match_reviews(database_engine)
     migrate_ownership_verification(database_engine)
     migrate_handover_schedule(database_engine)
+    migrate_user_notifications(database_engine)
 
     # create_all creates new tables and indexes. It intentionally does not erase data.
     Base.metadata.create_all(bind=database_engine)

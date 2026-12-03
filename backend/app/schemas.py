@@ -5,7 +5,7 @@ from datetime import date, datetime, time
 from typing import Literal
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .schemas_ai import ReportAIAnalysisRead
 
@@ -77,6 +77,46 @@ class UserRead(BaseModel):
     role: RoleName
     campus_affiliation: CampusAffiliation | None
     created_at: datetime
+
+
+class ProfileRead(BaseModel):
+    """Safe account details for the signed-in person's settings page."""
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    email: str
+    role: RoleName
+    campus_affiliation: CampusAffiliation | None
+    is_active: bool
+    email_verified: bool
+    created_at: datetime
+
+
+class ProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=2, max_length=120)
+    campus_affiliation: CampusAffiliation | None = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class NotificationPreferenceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    in_app_matches: bool = True
+    in_app_claims: bool = True
+    in_app_handovers: bool = True
+    in_app_recovery: bool = True
+    email_matches: bool = False
+    email_claims: bool = False
+    email_handovers: bool = False
+    email_recovery: bool = False
+
+
+class NotificationPreferenceUpdate(NotificationPreferenceRead):
+    model_config = ConfigDict(extra="forbid")
 
 
 class AdminUserRead(BaseModel):
@@ -394,12 +434,61 @@ class ReportCreate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     date_time: datetime | None = None
     image_url: AnyHttpUrl | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    location_accuracy_m: float | None = Field(default=None, ge=0, le=100_000)
+    location_source: Literal["DEVICE", "MANUAL"] | None = None
+    campus_landmark: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_location_coordinates(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Latitude and longitude must be provided together.")
+        if self.location_accuracy_m is not None and self.latitude is None:
+            raise ValueError("Location accuracy requires coordinates.")
+        if self.latitude is not None and self.location_source != "DEVICE":
+            raise ValueError("Coordinates must be marked as device-reported.")
+        if self.location_source == "DEVICE" and self.latitude is None:
+            raise ValueError("Device location source requires coordinates.")
+        return self
 
 
 class ReportStatusUpdate(BaseModel):
     """The single status value Staff may change on a report."""
 
     status: ReportStatus
+
+
+class ReportEdit(BaseModel):
+    """Partial update of an eligible report by its campus owner."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    item_name: str | None = Field(default=None, min_length=2, max_length=120)
+    category: str | None = Field(default=None, max_length=80)
+    brand: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    color: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=2000)
+    location: str | None = Field(default=None, min_length=2, max_length=180)
+    date_time: datetime | None = None
+    image_url: AnyHttpUrl | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    location_accuracy_m: float | None = Field(default=None, ge=0, le=100_000)
+    location_source: Literal["DEVICE", "MANUAL"] | None = None
+    campus_landmark: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_location_coordinates(self):
+        values = self.model_fields_set
+        if ("latitude" in values) != ("longitude" in values):
+            raise ValueError("Latitude and longitude must be updated together.")
+        if self.location_accuracy_m is not None and (self.latitude is None or self.longitude is None):
+            raise ValueError("Location accuracy requires coordinates.")
+        if self.location_source == "DEVICE" and (self.latitude is None or self.longitude is None):
+            raise ValueError("Device location source requires coordinates.")
+        if self.latitude is not None and self.location_source not in (None, "DEVICE"):
+            raise ValueError("Coordinates must be marked as device-reported.")
+        return self
 
 
 class ReportRead(BaseModel):
@@ -415,6 +504,12 @@ class ReportRead(BaseModel):
     color: str | None
     description: str | None
     location: str
+    # Coordinates are included only in owner/reviewer responses, never the live archive DTO.
+    latitude: float | None = None
+    longitude: float | None = None
+    location_accuracy_m: float | None = None
+    location_source: Literal["DEVICE", "MANUAL"] | None = None
+    campus_landmark: str | None = None
     date_time: datetime | None
     image_url: str | None
     status: ReportStatus
@@ -422,3 +517,4 @@ class ReportRead(BaseModel):
     ai_analysis: ReportAIAnalysisRead | None = None
     created_at: datetime
     updated_at: datetime
+    can_edit: bool = False

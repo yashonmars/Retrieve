@@ -93,6 +93,8 @@ export function DashboardHeader({ user }: { user: User | null }) {
           <Link href="/loster" onClick={() => setMenuOpen(false)}>Lost items</Link>
           <Link href="/finder" onClick={() => setMenuOpen(false)}>Found items</Link>
           <Link href="/archive" onClick={() => setMenuOpen(false)}>Archive</Link>
+          <Link href="/campus/discover" onClick={() => setMenuOpen(false)}>Find reports</Link>
+          <Link href="/campus/profile" onClick={() => setMenuOpen(false)}>Profile &amp; settings</Link>
         </div>
       </nav>}
       <div className="header-user">

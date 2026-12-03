@@ -1,0 +1,14 @@
+.git/
+.pytest_cache/
+**/.pytest*/
+**/.pytest_cache/
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/node_modules/
+**/.next/
+**/.env
+**/.env.*
+backend/*.db
+backend/*.sqlite*
+backend/uploads/

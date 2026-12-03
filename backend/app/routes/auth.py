@@ -8,7 +8,7 @@ import logging
 import os
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -29,6 +29,7 @@ from ..schemas import (
     RegistrationResult,
 )
 from ..services.audit import record_activity
+from ..rate_limit import limit_request
 from ..services.email import (
     EmailNotConfigured,
     get_smtp_settings,
@@ -68,18 +69,22 @@ def _utc(value: datetime) -> datetime:
 
 
 def signup_otp_skipped() -> bool:
-    """Allow campus signup without verification only when the host opts in."""
-    return os.getenv("SKIP_SIGNUP_OTP", "false").strip().casefold() == "true"
+    """Allow an explicit local preview bypass, never on a production host."""
+    return (
+        os.getenv("APP_ENV", "development").strip().casefold() != "production"
+        and os.getenv("SKIP_SIGNUP_OTP", "false").strip().casefold() == "true"
+    )
 
 
 @router.post("/register", response_model=RegistrationResult, status_code=status.HTTP_202_ACCEPTED)
-async def register(payload: UserRegistration, db: Session = Depends(get_db)) -> RegistrationResult:
+async def register(payload: UserRegistration, request: Request, db: Session = Depends(get_db)) -> RegistrationResult:
     """Create a campus account only. Staff and Admin accounts are provisioned separately."""
     registration_setting = db.get(PlatformSetting, "campus_registration_enabled")
     if registration_setting and registration_setting.value.lower() != "true":
         raise HTTPException(status_code=403, detail="Campus account registration is currently closed.")
 
     email = str(payload.email).strip().lower()
+    limit_request(request, "register", email, limit=10, window_seconds=3600)
     if email in RESERVED_ADMIN_EMAILS:
         raise HTTPException(status_code=409, detail="This email address cannot be registered through the public sign-up form.")
     existing_user = db.scalar(select(User).where(User.email == email))
@@ -145,9 +150,10 @@ async def register(payload: UserRegistration, db: Session = Depends(get_db)) -> 
 
 
 @router.post("/login", response_model=TokenRead)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenRead:
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenRead:
     """Check an email/password pair and return a signed bearer token."""
     email = str(payload.email).strip().lower()
+    limit_request(request, "login", email, limit=12, window_seconds=300)
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(payload.password, user.password_hash) or not user.is_active:
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
@@ -179,9 +185,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenRead:
     response_model=PasswordResetMessage,
     summary="Verify a new campus account email address",
 )
-def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db)) -> PasswordResetMessage:
+def verify_email(payload: EmailVerificationRequest, request: Request, db: Session = Depends(get_db)) -> PasswordResetMessage:
     """Activate a campus account after checking its single-use email code."""
     invalid_code = HTTPException(status_code=400, detail="The code is invalid or expired.")
+    limit_request(request, "verify-email", payload.email, limit=8, window_seconds=600)
     user = db.scalar(select(User).where(User.email == payload.email))
     if user is None or user.email_verified or not user.is_active:
         raise invalid_code
@@ -225,9 +232,11 @@ def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db
 )
 async def resend_verification(
     payload: ForgotPasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PasswordResetMessage:
     """Resend a verification code without disclosing whether an address is registered."""
+    limit_request(request, "resend-verification", payload.email, limit=5, window_seconds=900)
     try:
         mail_settings = get_smtp_settings()
     except EmailNotConfigured as error:
@@ -276,9 +285,11 @@ async def resend_verification(
 )
 async def request_password_reset(
     payload: ForgotPasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PasswordResetMessage:
     """Send a short-lived one-time code without disclosing account existence."""
+    limit_request(request, "forgot-password", payload.email, limit=5, window_seconds=900)
     try:
         mail_settings = get_smtp_settings()
     except EmailNotConfigured as error:
@@ -329,10 +340,12 @@ async def request_password_reset(
 )
 def reset_password(
     payload: ResetPasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PasswordResetMessage:
     """Check a single-use code, replace the password hash, and invalidate old JWTs."""
     invalid_code = HTTPException(status_code=400, detail="The code is invalid or expired.")
+    limit_request(request, "reset-password", payload.email, limit=8, window_seconds=600)
     user = db.scalar(select(User).where(User.email == payload.email))
     if user is None or user.password_hash is None or not user.is_active or not user.email_verified:
         raise invalid_code

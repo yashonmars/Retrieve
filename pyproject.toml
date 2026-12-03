@@ -1,3 +1,10 @@
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 pythonpath = ["."]
+
+[tool.pylint.main]
+init-hook = "import sys; sys.path.insert(0, '.')"
+persistent = false
+
+[tool.pylint.format]
+max-line-length = 100

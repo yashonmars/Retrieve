@@ -19,6 +19,8 @@ from .app.routes.staff import router as staff_router
 from .app.routes.notifications import router as notifications_router
 from .app.routes.recognition import router as recognition_router
 from .app.routes.analytics import router as analytics_router
+from .app.routes.profile import router as profile_router
+from .app.routes.archive import router as archive_router
 
 
 @asynccontextmanager
@@ -46,7 +48,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(allowed_origins),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
@@ -62,6 +64,8 @@ app.include_router(staff_router)
 app.include_router(notifications_router)
 app.include_router(recognition_router)
 app.include_router(analytics_router)
+app.include_router(profile_router)
+app.include_router(archive_router)
 @app.get("/api/health", tags=["health"])
 def health_check() -> dict[str, str]:
     """Return a small response when the backend is running."""

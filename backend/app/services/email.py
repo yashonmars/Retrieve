@@ -86,6 +86,20 @@ def send_email_verification_email(settings: SMTPSettings, recipient: str, code: 
     _send_message(settings, message)
 
 
+def send_notification_email(settings: SMTPSettings, recipient: str) -> None:
+    """Send a generic private-update notice without item or ownership evidence."""
+    message = EmailMessage()
+    message["Subject"] = "Retrieve: you have a new account update"
+    message["From"] = settings.sender
+    message["To"] = recipient
+    message.set_content(
+        "There is a new update about an item report in your Retrieve account.\n\n"
+        "Sign in to Retrieve to review the details. This email does not include item ownership evidence.\n"
+        "If you did not expect this message, you can ignore it."
+    )
+    _send_message(settings, message)
+
+
 def _send_message(settings: SMTPSettings, message: EmailMessage) -> None:
     """Deliver one prepared message using encrypted SMTP."""
     context = ssl.create_default_context()

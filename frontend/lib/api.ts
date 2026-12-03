@@ -182,6 +182,11 @@ export type Report = {
   color: string | null;
   description: string | null;
   location: string;
+  latitude: number | null;
+  longitude: number | null;
+  location_accuracy_m: number | null;
+  location_source: "DEVICE" | "MANUAL" | null;
+  campus_landmark: string | null;
   date_time: string | null;
   image_url: string | null;
   status: ReportStatus;
@@ -189,6 +194,7 @@ export type Report = {
   ai_analysis: ReportAIAnalysis | null;
   created_at: string;
   updated_at: string;
+  can_edit: boolean;
 };
 
 export class ApiError extends Error {

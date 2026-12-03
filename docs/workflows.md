@@ -16,12 +16,20 @@
 | One report | `/reports/{id}` |
 | Private notifications | `/notifications` |
 | Reset password | `/forgot-password` |
+| Profile and notification settings | `/campus/profile` |
+| Authenticated live item search | `/campus/discover` |
 
 `/loster/dashboard` and `/finder/dashboard` redirect to `/loster` and `/finder`. `/dashboard` sends a signed-in person to the campus, Staff, or Admin home for their role.
 
 A Found report can include a file or a camera photo. The form may ask the API to suggest category, color, brand, and description. The Finder edits those fields before submit. The saved report stores the person's values. Vision output is stored beside them.
 
-There is no public search of live reports. Staff and Admin can search operational lists. People edit their profile only by what the account already shows. Profile update is not implemented. Editing a submitted report is not implemented.
+The public `/archive` remains a sample design page. Signed-in campus users can search active live reports at `/campus/discover`; that view shows only item name, category, color, general campus landmark, date, type, and status. Photos, reporter identity, exact location and private clues stay hidden. Active Found reports open a separate safe view with a claim form.
+
+Campus users can edit their own Lost and Found reports while no claim or handover exists and the report is not returned or closed. A Found-photo replacement clears the old AI analysis. Matching fields refresh potential suggestions while reviewed Staff decisions remain untouched. `GET /api/reports/{id}` includes a `can_edit` hint, but the API repeats all ownership and lifecycle checks.
+
+Profile settings let campus users change their name and affiliation, update their password, and choose in-app/email notification groups. Email is disabled by default; profile email changes are not offered. Password changes verify the old password and invalidate existing JWTs.
+
+Location is entered manually as before. The optional browser location button asks permission once for that form submission and stores coordinates with approximate accuracy. It does not track a person in the background. Discovery uses only the selected general campus landmark; precise coordinates are used only as a bounded matching signal when both fixes are reasonably accurate.
 
 ## Possible matches
 
@@ -59,4 +67,4 @@ Admin: `/admin` and the sections under it. Main Admin also has `/admin/admin-man
 
 ## Notifications
 
-Private notifications belong to one account: new matches, claim updates, and handover changes. Public notices are a separate list managed by Main Admin and read from `GET /api/notifications/active`. Email, SMS, and push are not sent for those events. Email is used for signup codes and password reset when SMTP is configured.
+Private notifications belong to one account: new matches, claim updates, and handover changes. Users can turn event groups on or off in profile settings. Optional email notices are generic and sent best-effort through existing SMTP; sensitive evidence is not emailed. SMS and push are not implemented.
