@@ -4,12 +4,13 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from math import asin, cos, radians, sin, sqrt
 import re
+from typing import Literal, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import MatchReview, Report, current_time
-from ..schemas import MatchReportPreview, PotentialMatchRead
+from ..schemas import MatchReportPreview, PotentialMatchRead, ReportStatus
 
 ACTIVE_STATUSES = ("OPEN", "UNDER_REVIEW", "MATCHED", "CLAIM_PENDING", "CLAIMED")
 MAX_REPORTS_PER_TYPE = 250
@@ -44,7 +45,7 @@ def normalize(value: str | None) -> str:
     if not value:
         return ""
     words = re.findall(r"[a-z0-9]+", value.casefold())
-    return " ".join(WORD_ALIASES.get(word, word) for word in words)
+    return " ".join(WORD_ALIASES[word] if word in WORD_ALIASES else word for word in words)
 
 
 def text_similarity(first: str | None, second: str | None) -> float:
@@ -87,14 +88,21 @@ def date_similarity(lost_date: datetime | None, found_date: datetime | None) -> 
 
 def gps_distance_km(first: Report, second: Report) -> float | None:
     """Return a coarse distance only when both device fixes have useful accuracy."""
-    values = (first.latitude, first.longitude, second.latitude, second.longitude)
-    if any(value is None for value in values):
+    if (
+        first.latitude is None
+        or first.longitude is None
+        or second.latitude is None
+        or second.longitude is None
+    ):
         return None
     if first.location_source != "DEVICE" or second.location_source != "DEVICE":
         return None
     if (first.location_accuracy_m or 0) > 1000 or (second.location_accuracy_m or 0) > 1000:
         return None
-    latitude1, longitude1, latitude2, longitude2 = (float(value) for value in values)
+    latitude1 = float(first.latitude)
+    longitude1 = float(first.longitude)
+    latitude2 = float(second.latitude)
+    longitude2 = float(second.longitude)
     delta_latitude = radians(latitude2 - latitude1)
     delta_longitude = radians(longitude2 - longitude1)
     part = sin(delta_latitude / 2) ** 2 + cos(radians(latitude1)) * cos(radians(latitude2)) * sin(delta_longitude / 2) ** 2
@@ -284,7 +292,11 @@ def find_potential_matches(db: Session, report_id: int | None = None) -> list[di
             "found_report": _report_preview(found),
         })
 
-    return sorted(suggestions, key=lambda match: int(match["match_score"]), reverse=True)
+    return sorted(
+        suggestions,
+        key=lambda match: match["match_score"] if isinstance(match["match_score"], int) else 0,
+        reverse=True,
+    )
 
 
 def _review_status(db: Session, lost_id: int, found_id: int) -> MatchReview | None:
@@ -296,7 +308,7 @@ def _review_status(db: Session, lost_id: int, found_id: int) -> MatchReview | No
 
 def persist_match_suggestions(db: Session, matches: list[dict[str, object]], report_id: int | None = None) -> None:
     """Upsert each pair once and remove stale, unreviewed suggestions for a refreshed report."""
-    pair_ids = {(int(row["lost_report_id"]), int(row["found_report_id"])) for row in matches}
+    pair_ids = {(int(str(row["lost_report_id"])), int(str(row["found_report_id"]))) for row in matches}
     if report_id is not None:
         existing = db.scalars(select(MatchReview).where(
             (MatchReview.lost_report_id == report_id) | (MatchReview.found_report_id == report_id),
@@ -307,7 +319,8 @@ def persist_match_suggestions(db: Session, matches: list[dict[str, object]], rep
                 db.delete(row)
 
     for data in matches:
-        lost_id, found_id = int(data["lost_report_id"]), int(data["found_report_id"])
+        lost_id = int(str(data["lost_report_id"]))
+        found_id = int(str(data["found_report_id"]))
         review = _review_status(db, lost_id, found_id)
         if review is None:
             review = MatchReview(lost_report_id=lost_id, found_report_id=found_id, status="POTENTIAL")
@@ -315,9 +328,10 @@ def persist_match_suggestions(db: Session, matches: list[dict[str, object]], rep
         elif review.status != "POTENTIAL":
             # Refresh suggestions without rewriting a Staff decision.
             continue
-        review.match_score = int(data["match_score"])
+        review.match_score = int(str(data["match_score"]))
         review.match_level = str(data["match_level"])
-        review.reasons = list(data["reasons"])
+        reasons = data["reasons"]
+        review.reasons = [str(reason) for reason in reasons] if isinstance(reasons, list) else []
         review.matching_method = str(data["matching_method"])
         review.updated_at = current_time()
     db.flush()
@@ -337,7 +351,7 @@ def match_responses(
         persist_match_suggestions(db, suggestions, report_id)
     matches: list[PotentialMatchRead] = []
     for item in suggestions:
-        lost_id, found_id = int(item["lost_report_id"]), int(item["found_report_id"])
+        lost_id, found_id = int(str(item["lost_report_id"])), int(str(item["found_report_id"]))
         review = _review_status(db, lost_id, found_id)
         db_status = review.status if review else "POTENTIAL"
         if db_status == "DISMISSED" and not include_dismissed:
@@ -347,17 +361,17 @@ def match_responses(
             lost_report_id=lost_id,
             found_report_id=found_id,
             item_name=str(item["item_name"]),
-            category=item["category"],
-            lost_color=item["lost_color"],
-            found_color=item["found_color"],
-            lost_status=item["lost_status"],
-            found_status=item["found_status"],
+            category=str(item["category"]) if item["category"] is not None else None,
+            lost_color=str(item["lost_color"]) if item["lost_color"] is not None else None,
+            found_color=str(item["found_color"]) if item["found_color"] is not None else None,
+            lost_status=cast(ReportStatus, str(item["lost_status"])),
+            found_status=cast(ReportStatus, str(item["found_status"])),
             reason=str(item["reason"]),
-            review_status=db_status,
-            status=public_status,
-            match_score=int(item["match_score"]),
-            match_level=str(item["match_level"]),
-            reasons=list(item["reasons"]),
+            review_status=cast(Literal["POTENTIAL", "CONFIRMED", "DISMISSED"], db_status),
+            status=cast(Literal["SUGGESTED", "REVIEWED", "DISMISSED"], public_status),
+            match_score=int(str(item["match_score"])),
+            match_level=cast(Literal["VERY_STRONG", "STRONG", "POSSIBLE", "WEAK"], str(item["match_level"])),
+            reasons=[str(reason) for reason in item["reasons"]] if isinstance(item["reasons"], list) else [],
             matching_method=str(item["matching_method"]),
             review_note=review.review_note if review and include_review_note else None,
             lost_report=MatchReportPreview.model_validate(item["lost_report"]),
