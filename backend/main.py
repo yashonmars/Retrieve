@@ -44,7 +44,7 @@ else:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Check configuration and create/migrate SQLite tables at startup."""
+    """Check configuration and initialize the configured database at startup."""
     get_jwt_secret()
     get_jwt_expire_minutes()
     initialize_database(engine)

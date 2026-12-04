@@ -6,6 +6,7 @@ Retrieve can run its Next.js frontend and FastAPI backend in one Vercel project 
 
 - Frontend: Next.js service from `frontend/`.
 - Backend: FastAPI service from `backend/`, entry point `main:app`.
+- Python runtime: 3.13, selected in `backend/.python-version`.
 - Database: Neon PostgreSQL using the connected `DATABASE_URL`.
 - Images: private Vercel Blob using `BLOB_STORE_ID` and Vercel's runtime OIDC credentials.
 - Public URLs: `/` and page routes go to Next.js. `/api/*`, `/docs`, `/redoc`, and `/openapi.json` go to FastAPI.
