@@ -65,6 +65,10 @@ After the code is pushed to the connected `main` branch, Vercel builds both serv
 
 The frontend alone being Ready is not enough. The API service must build, its health route must respond, and required runtime environment variables must be present.
 
+### Current deployment check
+
+The production deployment builds successfully, but the FastAPI service currently returns HTTP 500 before serving routes. Its Vercel runtime log reports `ImportError: cannot import name 'vc_handler' from 'vercel_runtime.vc_init'`. This was reproduced with both Python 3.12 and 3.13, so changing the app's Python version did not resolve it. The failure occurs in Vercel's generated Python handler before Retrieve application code starts. Treat the API as unavailable until a later runtime deployment fixes this or the backend is moved to a compatible host. Do not use signup, login, OTP, report creation, or photo upload against this deployment while the health check is failing.
+
 ## Important limits and safety
 
 - Vercel request bodies are limited to 4.5 MB. Found photos are capped at 4 MB so multipart overhead fits below that limit.
