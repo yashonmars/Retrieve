@@ -11,12 +11,25 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 configured_database_path = Path(os.getenv("FINDLY_DATABASE_PATH") or str(BACKEND_ROOT / "findly.db")).expanduser()
 DATABASE_PATH = configured_database_path if configured_database_path.is_absolute() else BACKEND_ROOT / configured_database_path
-DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
+configured_database_url = os.getenv("DATABASE_URL", "").strip()
+if configured_database_url:
+    # Vercel's Neon integration provides a PostgreSQL URL. Force psycopg 3 so
+    # SQLAlchemy uses the driver declared in backend/requirements.txt.
+    if configured_database_url.startswith("postgres://"):
+        configured_database_url = "postgresql://" + configured_database_url.removeprefix("postgres://")
+    if configured_database_url.startswith("postgresql://"):
+        configured_database_url = configured_database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    DATABASE_URL = configured_database_url
+else:
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 
+is_sqlite = DATABASE_URL.startswith("sqlite:")
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False},
+    connect_args={"check_same_thread": False} if is_sqlite else {},
+    pool_pre_ping=True,
+    **({} if is_sqlite else {"pool_size": 2, "max_overflow": 0, "pool_recycle": 300}),
 )
 
 session_local = sessionmaker(bind=engine, autoflush=False, autocommit=False)
@@ -313,6 +326,17 @@ def migrate_handover_schedule(database_engine) -> None:
 
 def initialize_database(database_engine=engine) -> None:
     """Create tables and migrate earlier user/report columns without deleting rows."""
+    if database_engine.dialect.name != "sqlite":
+        # The connected Neon database is initialized from the current SQLAlchemy
+        # models. The legacy migration helpers below use SQLite-only SQL and
+        # remain available for existing local databases.
+        with database_engine.begin() as connection:
+            # Cold Vercel instances can start together. Serialize initial table
+            # creation so they do not race on the same new Neon database.
+            connection.execute(text("SELECT pg_advisory_xact_lock(738291450217)"))
+            Base.metadata.create_all(bind=connection)
+        return
+
     if not event.contains(database_engine, "connect", _enable_sqlite_foreign_keys):
         event.listen(database_engine, "connect", _enable_sqlite_foreign_keys)
     inspector = inspect(database_engine)

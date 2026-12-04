@@ -2,16 +2,15 @@
 
 from datetime import datetime
 from typing import Annotated, Any, cast
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user, require_roles
 from ..database import get_db
-from ..image_storage import FOUND_UPLOAD_DIR, MAX_IMAGE_BYTES, image_extension, resolve_found_image_path
+from ..image_storage import MAX_IMAGE_BYTES, delete_image, image_extension, load_image, store_image
 from ..models import ItemHandover, MatchReview, OwnershipClaim, Report, ReportAIAnalysis, User, current_time
 from ..schemas import ReportCreate, ReportEdit, ReportRead, ReportStatus, ReportStatusUpdate, ReportType
 from ..schemas_ai import AITextField, AITextListField, FoundImageAnalysis, ReportAIAnalysisRead
@@ -194,14 +193,14 @@ def report_lost(
     status_code=201,
     summary="Create a found-item report with an optional photo",
     description=(
-        "Campus-user multipart endpoint. A JPEG, PNG, or WebP image up to 5 MB is optional. "
+        "Campus-user multipart endpoint. A JPEG, PNG, or WebP image up to 4 MB is optional. "
         "If included, the image is stored outside SQLite in the configured upload directory."
     ),
 )
 async def report_found(
     item_name: Annotated[str, Form(min_length=2, max_length=120)],
     location: Annotated[str, Form(min_length=2, max_length=180)],
-    image: Annotated[UploadFile | None, File(description="Optional JPEG, PNG, or WebP image; maximum 5 MB")] = None,
+    image: Annotated[UploadFile | None, File(description="Optional JPEG, PNG, or WebP image; maximum 4 MB")] = None,
     category: Annotated[str | None, Form(max_length=80)] = None,
     brand: Annotated[str | None, Form(max_length=120)] = None,
     model: Annotated[str | None, Form(max_length=120)] = None,
@@ -233,25 +232,28 @@ async def report_found(
         location_source=location_source,
         campus_landmark=campus_landmark,
     )
-    stored_file = None
+    stored_reference = None
     image_url = None
     contents: bytes | None = None
     analysis_result: FoundImageAnalysis | None = None
     if image is not None:
         contents = await image.read(MAX_IMAGE_BYTES + 1)
         if len(contents) > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail="Image must be no larger than 5 MB.")
+            raise HTTPException(status_code=413, detail="Image must be no larger than 4 MB.")
         extension = image_extension(image.content_type, contents)
         if extension is None:
             raise HTTPException(
                 status_code=415,
                 detail="Choose a valid JPEG, PNG, or WebP image.",
             )
-        filename = f"{uuid4().hex}{extension}"
-        FOUND_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-        stored_file = FOUND_UPLOAD_DIR / filename
-        stored_file.write_bytes(contents)
-        image_url = f"/uploads/found_items/{filename}"
+        try:
+            stored_reference = await store_image("found_items", extension, image.content_type or "", contents)
+        except Exception:
+            raise HTTPException(
+                status_code=503,
+                detail="Image storage is temporarily unavailable. Please try again.",
+            ) from None
+        image_url = stored_reference
         if ai_analysis_token:
             try:
                 analysis_result = read_analysis_token(ai_analysis_token, user.id, contents)
@@ -262,8 +264,11 @@ async def report_found(
         return save_report("FOUND", payload, user, db, image_url=image_url, ai_analysis=analysis_result)
     except Exception:
         # Do not leave an image behind if its report could not be saved.
-        if stored_file is not None:
-            stored_file.unlink(missing_ok=True)
+        if stored_reference is not None:
+            try:
+                await delete_image(stored_reference, "found_items")
+            except Exception:
+                pass
         raise
 
 
@@ -306,21 +311,21 @@ def _editable_report(db: Session, report_id: int, user: User) -> Report:
     return report
 
 
-def _apply_owner_report_edit(db: Session, report: Report, user: User, changes: dict[str, Any], replacement_image: tuple[str, bytes] | None = None, remove_image: bool = False) -> ReportRead:
+async def _apply_owner_report_edit(db: Session, report: Report, user: User, changes: dict[str, Any], replacement_image: tuple[str, str, bytes] | None = None, remove_image: bool = False) -> ReportRead:
     old_image_url = report.image_url
-    new_image_path = None
+    new_image_reference = None
     if replacement_image is not None:
-        extension, contents = replacement_image
-        FOUND_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-        filename = f"{uuid4().hex}{extension}"
-        new_image_path = FOUND_UPLOAD_DIR / filename
-        new_image_path.write_bytes(contents)
-        changes["image_url"] = f"/uploads/found_items/{filename}"
+        extension, content_type, contents = replacement_image
+        try:
+            new_image_reference = await store_image("found_items", extension, content_type, contents)
+        except Exception:
+            raise HTTPException(status_code=503, detail="Image storage is temporarily unavailable. Please try again.") from None
+        changes["image_url"] = new_image_reference
     elif remove_image:
         changes["image_url"] = None
 
     changed_fields = {key for key, value in changes.items() if getattr(report, key) != value}
-    if not changed_fields and new_image_path is None:
+    if not changed_fields and new_image_reference is None:
         return authorized_report_response(report, user, db)
     matching_fields = {"item_name", "category", "brand", "model", "color", "description", "location", "date_time", "latitude", "longitude", "location_accuracy_m", "campus_landmark"}
     image_changed = "image_url" in changed_fields
@@ -339,13 +344,17 @@ def _apply_owner_report_edit(db: Session, report: Report, user: User, changes: d
         db.refresh(report)
     except Exception:
         db.rollback()
-        if new_image_path is not None:
-            new_image_path.unlink(missing_ok=True)
+        if new_image_reference is not None:
+            try:
+                await delete_image(new_image_reference, "found_items")
+            except Exception:
+                pass
         raise
     if image_changed and old_image_url:
-        old_path = resolve_found_image_path(old_image_url, FOUND_UPLOAD_DIR)
-        if old_path is not None:
-            old_path.unlink(missing_ok=True)
+        try:
+            await delete_image(old_image_url, "found_items")
+        except Exception:
+            pass
     return authorized_report_response(report, user, db)
 
 
@@ -368,7 +377,7 @@ def duplicate_report_check(
 
 
 @router.patch("/api/reports/{report_id}", response_model=ReportRead)
-def edit_lost_report(
+async def edit_lost_report(
     report_id: int,
     payload: ReportEdit,
     user: User = Depends(require_roles("CAMPUS_USER")),
@@ -382,7 +391,7 @@ def edit_lost_report(
     # Pydantic's HttpUrl is a URL object; the SQLite text column expects a string.
     if changes.get("image_url") is not None:
         changes["image_url"] = str(changes["image_url"])
-    return _apply_owner_report_edit(db, report, user, changes)
+    return await _apply_owner_report_edit(db, report, user, changes)
 
 
 @router.patch("/api/reports/{report_id}/found", response_model=ReportRead, summary="Edit an eligible Found report")
@@ -445,19 +454,19 @@ async def edit_found_report(
     if image is not None:
         contents = await image.read(MAX_IMAGE_BYTES + 1)
         if len(contents) > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail="Image must be no larger than 5 MB.")
+            raise HTTPException(status_code=413, detail="Image must be no larger than 4 MB.")
         extension = image_extension(image.content_type, contents)
         if extension is None:
             raise HTTPException(status_code=415, detail="Choose a valid JPEG, PNG, or WebP image.")
-    return _apply_owner_report_edit(db, report, user, changes, (extension, contents) if extension and contents else None, remove_image)
+    return await _apply_owner_report_edit(db, report, user, changes, (extension, image.content_type or "", contents) if extension and contents else None, remove_image)
 
 
 @router.get("/api/reports/{report_id}/image", tags=["reports"], summary="Read a report photo")
-def read_report_image(
+async def read_report_image(
     report_id: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> FileResponse:
+) -> Response:
     """Serve a photo only to people allowed to read its report."""
     report = db.get(Report, report_id)
     if report is None or not can_view_report(report, user, db):
@@ -465,12 +474,20 @@ def read_report_image(
     if report.type != "FOUND" or not report.image_url:
         raise HTTPException(status_code=404, detail="Report photo not found.")
 
-    allowed_content_types = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
-    image_path = resolve_found_image_path(report.image_url, FOUND_UPLOAD_DIR)
-    content_type = allowed_content_types.get(image_path.suffix.lower()) if image_path else None
-    if image_path is None or content_type is None:
+    try:
+        stored_image = await load_image(report.image_url, "found_items")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Report photo is temporarily unavailable.") from None
+    if stored_image is None:
         raise HTTPException(status_code=404, detail="Report photo not found.")
-    return FileResponse(image_path, media_type=content_type)
+    contents, content_type = stored_image
+    if image_extension(content_type, contents) is None:
+        raise HTTPException(status_code=404, detail="Report photo not found.")
+    return Response(
+        contents,
+        media_type=content_type,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/api/staff/reports", response_model=list[ReportRead], tags=["staff"])

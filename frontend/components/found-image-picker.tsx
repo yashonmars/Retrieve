@@ -4,7 +4,7 @@ import Image from "next/image";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function FoundImagePicker({ onImageChange }: { onImageChange: (image: File | null) => void }) {
@@ -86,7 +86,7 @@ export function FoundImagePicker({ onImageChange }: { onImageChange: (image: Fil
       return;
     }
     if (image.size > MAX_IMAGE_BYTES) {
-      setError("Choose an image no larger than 5 MB.");
+      setError("Choose an image no larger than 4 MB.");
       event.currentTarget.value = "";
       return;
     }
@@ -119,7 +119,7 @@ export function FoundImagePicker({ onImageChange }: { onImageChange: (image: Fil
   return (
     <section className="image-picker" aria-label="Found item photo">
       <p className="image-picker-heading">Found item photo <span className="label-hint">(optional)</span></p>
-      <p className="image-picker-help">Capture a clear photo or choose one from your device. JPEG, PNG, or WebP, up to 5 MB.</p>
+      <p className="image-picker-help">Capture a clear photo or choose one from your device. JPEG, PNG, or WebP, up to 4 MB.</p>
       <div className="image-picker-actions">
         <button className="secondary-button" type="button" onClick={() => void openCamera()}>{previewUrl ? "Retake photo" : "Open camera"}</button>
         <label className="secondary-button upload-image-button">Upload from device<input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} /></label>

@@ -1,28 +1,34 @@
-# Production deployment guide
+﻿# Production deployment guide
 
-Retrieve uses two services in production: a Next.js web app and a FastAPI API. A working Vercel frontend alone does not provide login or report storage.
+Retrieve can run its Next.js frontend and FastAPI backend in one Vercel project with Vercel Services. Vercel Services is currently in beta. The connected Vercel project already has Neon and a private Blob store connected; the application now uses both. Usage is subject to Vercel, Neon, and Blob plan limits.
 
-## 1. Deploy the API
+## What the deployment uses
 
-Build the backend container from the repository root. It installs only the runtime dependencies from `backend/requirements.txt`:
+- Frontend: Next.js service from `frontend/`.
+- Backend: FastAPI service from `backend/`, entry point `main:app`.
+- Database: Neon PostgreSQL using the connected `DATABASE_URL`.
+- Images: private Vercel Blob using `BLOB_STORE_ID` and Vercel's runtime OIDC credentials.
+- Public URLs: `/` and page routes go to Next.js. `/api/*`, `/docs`, `/redoc`, and `/openapi.json` go to FastAPI.
 
-```sh
-docker build -f backend/Dockerfile -t retrieve-api .
-```
+## Vercel project settings
 
-Run it with a persistent volume mounted at `/data` and these server-side values:
+1. In the `retrieve` Vercel project, open **Settings → Build and Deployment**.
+2. Set **Root Directory** to the repository root (`.` or blank), not `frontend`.
+3. Set the Framework Preset to **Services** if Vercel asks. Keep automatic Git deployments enabled for `main`.
+4. Keep the connected Neon database and private Blob store attached to the `retrieve` project for Production.
+5. Add these backend environment variables to **Production**. Add the same database/storage settings to Preview only after making separate Neon and Blob stores/branches for Preview.
 
 ```text
 APP_ENV=production
-JWT_SECRET_KEY=<private random value, at least 32 characters>
-FRONTEND_ORIGIN=https://retrieve.vercel.app
-FINDLY_DATABASE_PATH=/data/retrieve.db
-FINDLY_UPLOAD_DIR=/data/uploads
-SMTP_HOST=<SMTP hostname>
+FRONTEND_ORIGIN=https://retrievelostfound.vercel.app
+JWT_SECRET_KEY=<random private value at least 32 characters long>
+DATABASE_URL=<provided by the connected Neon integration>
+BLOB_STORE_ID=<provided by the connected private Blob store>
+SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USERNAME=<sender username>
-SMTP_PASSWORD=<sender app password or credential>
-SMTP_FROM_EMAIL=<verified sender address>
+SMTP_USERNAME=retrieve.lostfound@gmail.com
+SMTP_PASSWORD=<Google App Password for the sender account>
+SMTP_FROM_EMAIL=retrieve.lostfound@gmail.com
 SMTP_FROM_NAME=Retrieve
 SMTP_USE_TLS=true
 SMTP_USE_SSL=false
@@ -31,32 +37,38 @@ SMTP_ENABLED=true
 SKIP_SIGNUP_OTP=false
 ```
 
-Use the hosting provider's secret manager for credentials. Do not place secrets in the Dockerfile, Git, or frontend environment. Mount a persistent disk: the SQLite database and uploaded photos must survive deploys and restarts. Use a single API writer/worker with SQLite. For a simple consistent backup, stop the API, copy `/data/retrieve.db` and `/data/uploads` together, then restart it. A live backup should use SQLite's backup API rather than copying the database file while it is being written. Test restoring a backup before using real campus records.
+Neon and Blob variables are supplied by their Vercel integrations; do not copy or paste their secret values into source files. Generate a new random JWT secret and store it as an encrypted Vercel variable. SMTP is separate from Neon and Blob; OTP will not arrive until valid Gmail SMTP credentials are configured.
 
-The API health check is `GET /api/health`. FastAPI docs are `/docs`; protect or disable them at the hosting layer if the deployment policy requires it. The bootstrap command for the fixed two Admin identities must run once against the persistent database, interactively and using secrets that are not committed.
+The browser camera and geolocation APIs need the HTTPS Vercel URL. Ollama is optional and needs a remotely reachable vision service; without it, manual report entry still works.
 
-Email OTP is required in production. The `SKIP_SIGNUP_OTP=true` switch is ignored when `APP_ENV=production`. SMTP must be configured before public registration or password reset can deliver codes. Email notification preferences are optional and default off.
+## Database initialization and existing records
 
-Ollama is optional. If the deployed API can securely reach an Ollama endpoint, set `VISION_API_URL`, `VISION_MODEL`, and `VISION_TIMEOUT_SECONDS`. Otherwise Found reports still work manually; the Staff/Admin AI status endpoint will show the service unavailable without revealing its URL.
+The API creates missing tables in Neon from the current SQLAlchemy models at first startup. It does not copy data from `backend/findly.db`, and local SQLite startup migrations are intentionally not run on PostgreSQL. Therefore, a new Neon database starts with no campus accounts, reports, or Admin accounts. Do not claim the old laptop database is in production.
 
-## 2. Deploy the frontend to Vercel
+Before Admin login, provision the two fixed Admin accounts against the Neon database with the existing interactive bootstrap command. Run it from a trusted local terminal with production `DATABASE_URL` and a private temporary `JWT_SECRET_KEY` loaded from Vercel's environment, then choose strong passwords at the prompts:
 
-1. Import the Git repository and set **Root Directory** to `frontend`.
-2. Keep the Next.js framework preset. Use `bun run build` as the build command if Vercel does not detect it automatically.
-3. Add server-side environment variable `FINDLY_BACKEND_URL` with the API's public HTTPS base URL, for example `https://retrieve-api.example.com`.
-4. Leave `NEXT_PUBLIC_API_URL` empty so browser requests stay on the site origin and Next.js proxies `/api/*` to FastAPI.
-5. Add the final Vercel site origin to backend `FRONTEND_ORIGIN`, redeploy both services, and test signup, email OTP, login, image upload, and health through the site.
+```powershell
+python -m backend.app.admin_bootstrap
+```
 
-Only the frontend is deployed by Vercel's Next.js project. It does not host the FastAPI process, the SQLite database, uploaded files, SMTP service, or Ollama.
+Do not put Admin passwords or a production database URL in Git. Normal campus users can then register through the website once SMTP is configured.
 
-## 3. HTTPS, CORS, and data
+## Deploy and verify
 
-- Use HTTPS on the public web and API addresses. Browser camera and geolocation permissions require a secure context (localhost is the development exception).
-- Set one exact `FRONTEND_ORIGIN` value. Do not use `*` with credentials.
-- SQLite and local file uploads require durable disk. Ephemeral serverless disks are not suitable for report records or images.
-- Current ORM changes use the project's SQLite startup migration helper, which adds fields and creates new tables without deleting rows. There is no Alembic migration history; make a database backup before every upgrade.
-- This is a small-project deployment shape. Before horizontal scaling, use shared rate-limit storage, a managed relational database and object storage for images.
+After the code is pushed to the connected `main` branch, Vercel builds both services and assigns one deployment URL. Confirm the deployment is **Ready**, then check:
 
-## Local production-shaped check
+- `https://retrievelostfound.vercel.app/api/health`
+- `https://retrievelostfound.vercel.app/docs`
+- sign-up email OTP after SMTP is set
+- sign-in, report creation, and protected image upload/read after Neon and Blob settings are available
 
-From the repository root, set a private test JWT secret and start the backend with a temporary database path. In a second terminal, build the frontend with `FINDLY_BACKEND_URL` pointed at that API. Never use production credentials in a local `.env` committed to Git.
+The frontend alone being Ready is not enough. The API service must build, its health route must respond, and required runtime environment variables must be present.
+
+## Important limits and safety
+
+- Vercel request bodies are limited to 4.5 MB. Found photos are capped at 4 MB so multipart overhead fits below that limit.
+- Private Blob files are always read through authorized FastAPI endpoints. Do not change this store to public.
+- Preview and Production should not share real user databases or photos. Use separate Neon branches and Blob stores before enabling previews that can write data.
+- Neon/Blob free tiers have quotas; Vercel Functions and Services also have plan limits. Check current account usage before promoting the portal for campus-wide use.
+- Back up Neon and Blob data using their provider tools before risky schema changes. There is no Alembic migration history yet.
+- This guide does not claim the SMTP provider, Admin bootstrap, or live deployment is complete unless those steps have actually been performed.

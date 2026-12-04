@@ -12,14 +12,14 @@ Campus members have account settings, profile pictures, secure password changes,
 
 ```text
 frontend/     Next.js App Router UI (TypeScript, React, Bun)
-backend/      FastAPI API, SQLAlchemy models, SQLite
+backend/      FastAPI API, SQLAlchemy models (SQLite locally, Neon PostgreSQL on Vercel)
   app/routes/       HTTP handlers
   app/services/     matching, vision, email, claims, notifications
   tests/            pytest suite
 docs/         Setup, architecture, workflows, and API
 ```
 
-The UI calls `/api/*` on the same origin. Next.js forwards those requests to FastAPI. Photos live in an upload directory. Report rows store a reference, not the file bytes. SQLite is created on API startup.
+The UI calls `/api/*` on the same origin. Locally, Next.js forwards those requests to FastAPI. On Vercel, project routing sends `/api/*` to the FastAPI service. Local development uses SQLite and disk uploads; Vercel uses Neon PostgreSQL and private Vercel Blob. Report rows store an image reference, not the file bytes.
 
 Generated files stay out of the tree: `backend/.venv/`, `frontend/node_modules/`, `frontend/.next/`, `backend/findly.db`, and `backend/uploads/`.
 
@@ -56,7 +56,7 @@ bun run dev
 
 Open <http://localhost:3000>. API health is <http://localhost:8000/api/health>. Interactive API docs are <http://localhost:8000/docs>.
 
-Leave `NEXT_PUBLIC_API_URL` empty in local development. The Next.js rewrite uses `FINDLY_BACKEND_URL`, which defaults to `http://127.0.0.1:8000`. See [docs/setup.md](docs/setup.md).
+Leave `NEXT_PUBLIC_API_URL` empty in local development. The Next.js rewrite uses `FINDLY_BACKEND_URL`, which defaults to `http://127.0.0.1:8000`. See [docs/setup.md](docs/setup.md) and [docs/deployment.md](docs/deployment.md).
 
 ## Sign-in
 
@@ -100,4 +100,4 @@ bun x tsc --noEmit
 
 FastAPI role checks are the authorization boundary. Page guards in the browser only choose where to send someone.
 
-The Next.js frontend may be hosted on Vercel, but login, signup, and other live features also need a separately hosted FastAPI backend. Set Vercel's server-side `FINDLY_BACKEND_URL` to that backend's public HTTPS base URL. On the backend, set a long `JWT_SECRET_KEY`, `APP_ENV=production`, `FRONTEND_ORIGIN` to the frontend's exact origin, and persistent database and upload paths. Production signup requires SMTP email verification; the development-only `SKIP_SIGNUP_OTP` switch is ignored in production. See [deployment guide](docs/deployment.md).
+Vercel Services deploys the Next.js frontend and FastAPI backend together. Production data uses Neon PostgreSQL and private Vercel Blob; local development continues to use SQLite and disk uploads. Production signup requires working SMTP email verification; the development-only `SKIP_SIGNUP_OTP` switch is ignored in production. See [deployment guide](docs/deployment.md).

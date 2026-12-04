@@ -6,21 +6,40 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .app.auth import get_jwt_expire_minutes, get_jwt_secret
-from .app.database import engine, initialize_database
-from .app.image_storage import UPLOAD_ROOT
-from .app.routes.auth import router as auth_router
-from .app.routes.ai import report_router as report_ai_router, router as ai_router
-from .app.routes.reports import router as reports_router
-from .app.routes.matches import router as matches_router
-from .app.routes.admin import public_notifications_router, router as admin_router
-from .app.routes.claims import router as claims_router
-from .app.routes.staff import router as staff_router
-from .app.routes.notifications import router as notifications_router
-from .app.routes.recognition import router as recognition_router
-from .app.routes.analytics import router as analytics_router
-from .app.routes.profile import router as profile_router
-from .app.routes.archive import router as archive_router
+if __package__:
+    from .app.auth import get_jwt_expire_minutes, get_jwt_secret
+    from .app.database import engine, initialize_database
+    from .app.image_storage import UPLOAD_ROOT
+    from .app.routes.auth import router as auth_router
+    from .app.routes.ai import report_router as report_ai_router, router as ai_router
+    from .app.routes.reports import router as reports_router
+    from .app.routes.matches import router as matches_router
+    from .app.routes.admin import public_notifications_router, router as admin_router
+    from .app.routes.claims import router as claims_router
+    from .app.routes.staff import router as staff_router
+    from .app.routes.notifications import router as notifications_router
+    from .app.routes.recognition import router as recognition_router
+    from .app.routes.analytics import router as analytics_router
+    from .app.routes.profile import router as profile_router
+    from .app.routes.archive import router as archive_router
+else:
+    # Vercel's backend service root is backend/, where `main:app` imports the
+    # `app` package directly. Local `uvicorn backend.main:app` keeps package imports.
+    from app.auth import get_jwt_expire_minutes, get_jwt_secret
+    from app.database import engine, initialize_database
+    from app.image_storage import UPLOAD_ROOT
+    from app.routes.auth import router as auth_router
+    from app.routes.ai import report_router as report_ai_router, router as ai_router
+    from app.routes.reports import router as reports_router
+    from app.routes.matches import router as matches_router
+    from app.routes.admin import public_notifications_router, router as admin_router
+    from app.routes.claims import router as claims_router
+    from app.routes.staff import router as staff_router
+    from app.routes.notifications import router as notifications_router
+    from app.routes.recognition import router as recognition_router
+    from app.routes.analytics import router as analytics_router
+    from app.routes.profile import router as profile_router
+    from app.routes.archive import router as archive_router
 
 
 @asynccontextmanager

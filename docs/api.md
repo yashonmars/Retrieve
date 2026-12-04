@@ -28,7 +28,7 @@ The Next.js app proxies `/api/*` to FastAPI. Handlers live in `backend/app/route
 ## Reports
 
 - `POST /api/reports/lost` accepts JSON. Item name and location are required.
-- `POST /api/reports/found` accepts multipart form data. Item name and location are required. An optional JPEG, PNG, or WebP image may be up to 5 MB.
+- `POST /api/reports/found` accepts multipart form data. Item name and location are required. An optional JPEG, PNG, or WebP image may be up to 4 MB so the complete request fits Vercel's function upload limit.
 - `GET /api/reports/my` lists the caller's reports. Optional `type` is `LOST` or `FOUND`.
 - `GET /api/reports/{id}` returns a report to its owner, Staff, or Admin. Another campus member receives `404`.
 - `GET /api/reports/{id}/image` returns the stored Found photo under the same rule. Missing token is `401`.

@@ -2,16 +2,14 @@
 
 import asyncio
 import logging
-from pathlib import Path
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from ..auth import create_access_token, hash_password, require_roles, verify_password
 from ..database import get_db
-from ..image_storage import IMAGE_TYPES, PROFILE_PICTURE_DIR, image_extension
+from ..image_storage import IMAGE_TYPES, delete_image, image_extension, load_image, store_image
 from ..models import NotificationPreference, User
 from ..schemas import (
     NotificationPreferenceRead,
@@ -47,13 +45,13 @@ async def upload_profile_picture(
     if extension is None or image.content_type not in IMAGE_TYPES:
         raise HTTPException(status_code=415, detail="Use a JPEG, PNG, or WebP image.")
 
-    PROFILE_PICTURE_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid4().hex}{extension}"
-    new_path = PROFILE_PICTURE_DIR / filename
     try:
-        new_path.write_bytes(contents)
+        new_reference = await store_image("profile_pictures", extension, image.content_type or "", contents)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Image storage is temporarily unavailable. Please try again.") from None
+    try:
         old_filename = user.profile_picture_filename
-        user.profile_picture_filename = filename
+        user.profile_picture_filename = new_reference
         record_activity(
             db,
             actor_user_id=user.id,
@@ -66,37 +64,41 @@ async def upload_profile_picture(
         db.refresh(user)
     except Exception:
         db.rollback()
-        new_path.unlink(missing_ok=True)
+        try:
+            await delete_image(new_reference, "profile_pictures")
+        except Exception:
+            pass
         raise
 
     if old_filename:
-        old_path = _profile_picture_path(old_filename)
-        if old_path:
-            try:
-                old_path.unlink(missing_ok=True)
-            except OSError as error:
-                logger.warning("Old profile picture cleanup failed (%s).", type(error).__name__)
+        try:
+            await delete_image(old_filename, "profile_pictures")
+        except Exception as error:
+            logger.warning("Old profile picture cleanup failed (%s).", type(error).__name__)
     return user
 
 
 @router.get("/picture", summary="View your profile picture")
-def read_profile_picture(user: User = Depends(require_roles(*PROFILE_ROLES))) -> FileResponse:
+async def read_profile_picture(user: User = Depends(require_roles(*PROFILE_ROLES))) -> Response:
     """Return only the signed-in user's picture; the endpoint is never public."""
-    image_path = _profile_picture_path(user.profile_picture_filename)
-    if image_path is None:
+    try:
+        stored_image = await load_image(user.profile_picture_filename, "profile_pictures")
+    except Exception:
+        raise HTTPException(status_code=503, detail="The profile picture is temporarily unavailable.") from None
+    if stored_image is None:
         raise HTTPException(status_code=404, detail="No profile picture has been uploaded.")
-    media_type = next((mime for mime, (extension, _) in IMAGE_TYPES.items() if extension == image_path.suffix.lower()), None)
-    if media_type is None:
+    contents, media_type = stored_image
+    if image_extension(media_type, contents) is None:
         raise HTTPException(status_code=404, detail="The profile picture is unavailable.")
-    return FileResponse(
-        image_path,
+    return Response(
+        contents,
         media_type=media_type,
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 
 @router.delete("/picture", response_model=ProfileRead, summary="Remove your profile picture")
-def delete_profile_picture(
+async def delete_profile_picture(
     user: User = Depends(require_roles(*PROFILE_ROLES)),
     db: Session = Depends(get_db),
 ) -> User:
@@ -115,23 +117,11 @@ def delete_profile_picture(
     )
     db.commit()
     db.refresh(user)
-    old_path = _profile_picture_path(old_filename)
-    if old_path:
-        try:
-            old_path.unlink(missing_ok=True)
-        except OSError as error:
-            logger.warning("Removed profile picture cleanup failed (%s).", type(error).__name__)
+    try:
+        await delete_image(old_filename, "profile_pictures")
+    except Exception as error:
+        logger.warning("Removed profile picture cleanup failed (%s).", type(error).__name__)
     return user
-
-
-def _profile_picture_path(filename: str | None) -> Path | None:
-    """Resolve only a stored basename inside the profile picture directory."""
-    if not filename or Path(filename).name != filename:
-        return None
-    path = (PROFILE_PICTURE_DIR / filename).resolve()
-    if path.parent != PROFILE_PICTURE_DIR.resolve() or not path.is_file():
-        return None
-    return path
 
 
 @router.get("", response_model=ProfileRead)

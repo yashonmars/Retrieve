@@ -10,10 +10,10 @@ const nextConfig: NextConfig = {
   // Quick Tunnel hostnames rotate. Allow their single-label subdomains while
   // the development preview is running.
   allowedDevOrigins: ["*.trycloudflare.com"],
-  // Keep browser requests same-origin. Next.js forwards API calls to FastAPI
-  // on the local development machine, including when the UI uses a public
-  // preview URL.
+  // Keep browser requests same-origin. Locally Next.js forwards API calls to
+  // FastAPI; Vercel Services handles /api at the project edge.
   async rewrites() {
+    if (process.env.VERCEL) return [];
     const backendUrl = process.env.FINDLY_BACKEND_URL?.trim() || "http://127.0.0.1:8000";
     return [
       {

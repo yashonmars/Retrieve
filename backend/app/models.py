@@ -24,7 +24,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(24), nullable=False, default="CAMPUS_USER")
     campus_affiliation: Mapped[str | None] = mapped_column(String(24), nullable=True)
-    profile_picture_filename: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    profile_picture_filename: Mapped[str | None] = mapped_column(String(160), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     auth_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -70,8 +70,8 @@ class NotificationPreference(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=current_time, onupdate=current_time)
 
 
-Index("uq_users_main_admin", User.role, unique=True, sqlite_where=User.role == "MAIN_ADMIN")
-Index("uq_users_secondary_admin", User.role, unique=True, sqlite_where=User.role == "SECONDARY_ADMIN")
+Index("uq_users_main_admin", User.role, unique=True, sqlite_where=User.role == "MAIN_ADMIN", postgresql_where=User.role == "MAIN_ADMIN")
+Index("uq_users_secondary_admin", User.role, unique=True, sqlite_where=User.role == "SECONDARY_ADMIN", postgresql_where=User.role == "SECONDARY_ADMIN")
 
 
 class PasswordResetCode(Base):

@@ -1,7 +1,6 @@
 """AI analysis endpoints, separate from report creation and staff routes."""
 
 from typing import Annotated
-from pathlib import Path
 from urllib.parse import urlparse
 import os
 
@@ -12,10 +11,9 @@ from sqlalchemy.orm import Session
 from ..auth import get_current_user, require_roles
 from ..database import get_db
 from ..image_storage import (
-    FOUND_UPLOAD_DIR,
     MAX_IMAGE_BYTES,
     image_extension,
-    resolve_found_image_path,
+    load_image,
 )
 from ..models import Report, ReportAIAnalysis, User, current_time
 from ..routes.reports import can_view_report, report_ai_analysis_response
@@ -82,13 +80,13 @@ async def vision_status(
     response_model=FoundImageAnalysis,
     summary="Suggest found-item details from a photo",
     description=(
-        "Campus User endpoint. It analyzes a JPEG, PNG, or WebP image up to 5 MB "
+        "Campus User endpoint. It analyzes a JPEG, PNG, or WebP image up to 4 MB "
         "using the configured "
         "local Ollama vision model. This endpoint does not save the image or submit a report."
     ),
 )
 async def analyze_found_item(
-    image: Annotated[UploadFile, File(description="JPEG, PNG, or WebP image; maximum 5 MB")],
+    image: Annotated[UploadFile, File(description="JPEG, PNG, or WebP image; maximum 4 MB")],
     request: Request,
     user: User = Depends(require_roles("CAMPUS_USER")),
 ) -> FoundImageAnalysis:
@@ -102,7 +100,7 @@ async def analyze_found_item(
     )
     contents = await image.read(MAX_IMAGE_BYTES + 1)
     if len(contents) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=413, detail="Image must be no larger than 5 MB.")
+        raise HTTPException(status_code=413, detail="Image must be no larger than 4 MB.")
     if image_extension(image.content_type, contents) is None:
         raise HTTPException(status_code=415, detail="Choose a valid JPEG, PNG, or WebP image.")
 
@@ -144,7 +142,7 @@ def _set_failed(analysis: ReportAIAnalysis, db: Session) -> None:
     db.commit()
 
 
-def _load_report_image(
+async def _load_report_image(
     report_id: int,
     user: User,
     db: Session,
@@ -158,30 +156,21 @@ def _load_report_image(
     if report.type != "FOUND":
         raise HTTPException(status_code=422, detail="Only Found reports can be analyzed.")
 
-    image_path = resolve_found_image_path(report.image_url, FOUND_UPLOAD_DIR)
-    if image_path is None:
+    try:
+        stored_image = await load_image(report.image_url, "found_items")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Report photo is temporarily unavailable.") from None
+    if stored_image is None:
         raise HTTPException(
             status_code=422,
             detail="This Found report has no stored photo to analyze.",
         )
-
-    try:
-        if image_path.stat().st_size > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail="Image must be no larger than 5 MB.")
-        contents = image_path.read_bytes()
-    except OSError:
-        raise HTTPException(status_code=404, detail="Report photo not found.") from None
-
-    content_type_by_suffix = {
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".webp": "image/webp",
-    }
-    content_type = content_type_by_suffix.get(Path(image_path.name).suffix.lower())
+    contents, content_type = stored_image
+    if len(contents) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image must be no larger than 4 MB.")
     if image_extension(content_type, contents) is None:
         raise HTTPException(status_code=415, detail="The stored photo is not a supported image.")
-    return report, contents, content_type or ""
+    return report, contents, content_type
 
 
 def _mark_analysis_processing(report: Report, db: Session) -> ReportAIAnalysis:
@@ -260,7 +249,7 @@ async def analyze_report_image(
     db: Session = Depends(get_db),
 ) -> ReportAIAnalysisRead:
     """Analyze the report's stored photo after checking the existing report access rules."""
-    report, contents, content_type = _load_report_image(report_id, user, db)
+    report, contents, content_type = await _load_report_image(report_id, user, db)
     saved = _mark_analysis_processing(report, db)
 
     try:

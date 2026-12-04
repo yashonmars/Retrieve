@@ -8,10 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from backend.app.auth import hash_password, require_roles
-from backend.app.database import get_db
-from backend.app.image_storage import MAX_IMAGE_BYTES
-from backend.app.models import (
+from ..auth import hash_password, require_roles
+from ..database import get_db
+from ..image_storage import MAX_IMAGE_BYTES
+from ..models import (
     ActivityLog,
     MatchReview,
     OwnershipClaim,
@@ -20,9 +20,9 @@ from backend.app.models import (
     Report,
     User,
 )
-from backend.app.services.notifications import notify_user
-from backend.app.services.report_status import validate_report_status_change
-from backend.app.schemas import (
+from ..services.notifications import notify_user
+from ..services.report_status import validate_report_status_change
+from ..schemas import (
     ActivityRead,
     AdminDashboardRead,
     AdminEmailDeliveryLogRead,
@@ -43,12 +43,12 @@ from backend.app.schemas import (
     ReportStatusUpdate,
     StaffCreate,
 )
-from backend.app.services.audit import record_activity
-from backend.app.services.ownership_verification import validate_claim_decision
-from backend.app.services.report_matching import match_responses as scored_match_responses
-from backend.app.routes.reports import report_response
-from backend.app.rate_limit import limit_request
-from backend.app.services.email import (
+from ..services.audit import record_activity
+from ..services.ownership_verification import validate_claim_decision
+from ..services.report_matching import match_responses as scored_match_responses
+from .reports import report_response
+from ..rate_limit import limit_request
+from ..services.email import (
     EmailNotConfigured,
     check_smtp_connection,
     get_smtp_settings,
