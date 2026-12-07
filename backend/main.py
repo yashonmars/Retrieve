@@ -9,7 +9,6 @@ from fastapi.middleware.cors import CORSMiddleware
 if __package__:
     from .app.auth import get_jwt_expire_minutes, get_jwt_secret
     from .app.database import engine, initialize_database
-    from .app.image_storage import UPLOAD_ROOT
     from .app.routes.auth import router as auth_router
     from .app.routes.ai import report_router as report_ai_router, router as ai_router
     from .app.routes.reports import router as reports_router
@@ -27,7 +26,6 @@ else:
     # `app` package directly. Local `uvicorn backend.main:app` keeps package imports.
     from app.auth import get_jwt_expire_minutes, get_jwt_secret
     from app.database import engine, initialize_database
-    from app.image_storage import UPLOAD_ROOT
     from app.routes.auth import router as auth_router
     from app.routes.ai import report_router as report_ai_router, router as ai_router
     from app.routes.reports import router as reports_router
@@ -48,7 +46,6 @@ async def lifespan(_: FastAPI):
     get_jwt_secret()
     get_jwt_expire_minutes()
     initialize_database(engine)
-    UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
     yield
 
 
